@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: back up one room on barn into the Hetzner Storage Box ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+#
+# Usage:   ice-cellar <mode> <account>
+#   mode   claudes     head + workplace of the Claude in this room (small, often)
+#          zimmer      the whole home (large, rarely, with upload throttle)
+#          aufraeumen  thin out old snapshots (forget) and delete data (prune)
+#   account e.g. coder, ai, tinkerbear
+#
+# Installed as /usr/local/sbin/ice-cellar and called by the systemd units
+# ice-cellar-{claudes,zimmer,aufraeumen}@.service. Runs as root.
+#
+# WHY two backup modes instead of one (Stefan, 2026-12-01):
+#   The Claudes' memory is tiny (~1 MB in total) and the most valuable thing we
+#   have. Photos and renders are big. In a single run, memory would have to wait
+#   for every 100 GB photo upload. Separated, "claudes" runs every 15 minutes,
+#   independent of how long "zimmer" takes.
+#
+# WHY both modes write into the SAME repo (barn/<account>):
+#   One key per room, no second password. restic deduplicates across both,
+#   and snapshots are told apart by tag (--tag claudes / zimmer).
+#   Concurrent backups into one repo are fine (restic only takes a shared lock).
+#
+# Files (outside this repo, see README):
+#   /root/.config/ice-cellar/<account>.pass  restic password      (Bitwarden: "Ice Cellar · restic · <account>@barn")
+#   /etc/ice-cellar/common.exclude           common excludes      (copy of common.exclude from this repo)
+#   /etc/ice-cellar/<account>.exclude        room's excludes      (PRIVATE, not in the public repo)
+#   /etc/ice-cellar/<account>.paths          extra paths, zimmer  (optional, e.g. /srv for ai)
+#   /etc/ice-cellar/<account>.claudes        workplaces, claudes  (optional, e.g. the_shed, porch)
+#
+# Optional env:
+#   ICE_CELLAR_CONF_DIR      different config directory (for tests)
+#   ICE_CELLAR_LIMIT_UPLOAD  upload throttle in KiB/s (0/empty = unthrottled)
+#   ICE_CELLAR_DRY_RUN=1     only show what would happen
+
+set -euo pipefail
+
+# WHY overridable: so we can test drafts before they move to /etc.
+CONF_DIR=${ICE_CELLAR_CONF_DIR:-/etc/ice-cellar}
+PASS_DIR=/root/.config/ice-cellar
+# WHY the host name in the repo path: the cellar is laid out as <host>/<account>
+# (decided 2026-11-24), so that equally named accounts on two machines never
+# end up in the same repo.
+HOST=$(hostname -s)
+
+die() { echo "ice-cellar: $*" >&2; exit 1; }
+
+[[ $# -eq 2 ]] || die "usage: ice-cellar <claudes|zimmer|aufraeumen> <account>"
+MODE=$1
+ACCOUNT=$2
+
+# WHY so strict: the name ends up in paths (/home/$ACCOUNT, repo name).
+[[ $ACCOUNT =~ ^[a-z][a-z0-9_-]*$ ]] || die "invalid account name: $ACCOUNT"
+[[ $EUID -eq 0 ]] || die "must run as root"
+
+HOME_DIR=/home/$ACCOUNT
+PASS_FILE=$PASS_DIR/$ACCOUNT.pass
+[[ -d $HOME_DIR ]]  || die "no home: $HOME_DIR"
+[[ -r $PASS_FILE ]] || die "no password file: $PASS_FILE"
+
+DRY=()
+[[ ${ICE_CELLAR_DRY_RUN:-0} == 1 ]] && DRY=(--dry-run)
+
+# Shared by all modes: which compartment, which key.
+# WHY --retry-lock: "aufraeumen" briefly locks the compartment exclusively. A
+# "claudes" run that lands in those minutes should wait instead of failing.
+repo=(
+  -r "sftp:ice-cellar:$HOST/$ACCOUNT"     # "ice-cellar" = host alias in /root/.ssh/config
+  --password-file "$PASS_FILE"
+  --retry-lock 10m
+)
+
+if [[ $MODE == aufraeumen ]]; then
+  # ── Housekeeping (Stefan 2026-12-01) ──────────────────────────────────
+  # WHY grouped by tag: "claudes" and "zimmer" get different rules. Grouping by
+  # host+tags (instead of the default host+paths) keeps a changed workplace list
+  # from splitting the series in two.
+  # The first manual snapshots (tag "first-run" or none) are deliberately left
+  # alone, since no filter matches them. They stay as the starting point.
+  echo "ice-cellar: aufraeumen $ACCOUNT → $HOST/$ACCOUNT"
+  # claudes: everything from the last 24 h, then 1/day for 14 days, 1/week for 8 weeks, 1/month for 12 months
+  restic "${repo[@]}" forget "${DRY[@]}" --host "$HOST" --tag claudes --group-by host,tags \
+    --keep-within 1d --keep-daily 14 --keep-weekly 8 --keep-monthly 12
+  # zimmer: 1/day for 7 days, 1/week for 8 weeks, 1/month for 12 months
+  restic "${repo[@]}" forget "${DRY[@]}" --host "$HOST" --tag zimmer --group-by host,tags \
+    --keep-daily 7 --keep-weekly 8 --keep-monthly 12
+  # WHY a separate prune: forget only crosses snapshots off the list, prune
+  # actually deletes unneeded data (incl. leftovers of interrupted runs).
+  if [[ ${#DRY[@]} -eq 0 ]]; then
+    exec restic "${repo[@]}" prune
+  else
+    exec restic "${repo[@]}" prune --dry-run
+  fi
+fi
+
+# ── From here: backup (claudes | zimmer) ─────────────────────────────────
+[[ -r $CONF_DIR/common.exclude ]] || die "missing: $CONF_DIR/common.exclude"
+
+args=(
+  backup "${DRY[@]}"
+  --host "$HOST"
+  --tag "$MODE"
+  --one-file-system
+  --exclude-caches
+  --exclude-file "$CONF_DIR/common.exclude"
+)
+[[ -r $CONF_DIR/$ACCOUNT.exclude ]] && args+=(--exclude-file "$CONF_DIR/$ACCOUNT.exclude")
+
+case $MODE in
+  claudes)
+    # WHY skip instead of error: not every room has a Claude (officer, stefan).
+    # The unit should then end cleanly instead of reporting an error every 15 minutes.
+    if [[ ! -d $HOME_DIR/.claude ]]; then
+      echo "ice-cellar: $ACCOUNT has no ~/.claude, nothing to do"
+      exit 0
+    fi
+    args+=("$HOME_DIR/.claude")
+    [[ -r $CONF_DIR/$ACCOUNT.claudes ]] && args+=(--files-from "$CONF_DIR/$ACCOUNT.claudes")
+    ;;
+  zimmer)
+    # WHY a lock: every room has its own timer, and they may fire at the same time
+    # (e.g. after boot). Eight throttled uploads in parallel would still add up and
+    # clog the line. The lock makes them queue up, one room after another.
+    # "claudes" has no lock: those runs take seconds and must never wait.
+    exec 9>/run/lock/ice-cellar-zimmer.lock
+    echo "ice-cellar: zimmer $ACCOUNT waiting for its turn …"
+    flock 9
+    args+=("$HOME_DIR")
+    [[ -r $CONF_DIR/$ACCOUNT.paths ]] && args+=(--files-from "$CONF_DIR/$ACCOUNT.paths")
+    if [[ -n ${ICE_CELLAR_LIMIT_UPLOAD:-} && ${ICE_CELLAR_LIMIT_UPLOAD} != 0 ]]; then
+      args+=(--limit-upload "$ICE_CELLAR_LIMIT_UPLOAD")
+    fi
+    ;;
+  *)
+    die "unknown mode: $MODE (claudes|zimmer|aufraeumen)"
+    ;;
+esac
+
+echo "ice-cellar: $MODE $ACCOUNT → $HOST/$ACCOUNT"
+exec restic "${repo[@]}" "${args[@]}"

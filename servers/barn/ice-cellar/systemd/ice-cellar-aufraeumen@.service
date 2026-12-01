@@ -1,0 +1,24 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: thin out old snapshots of one room and delete data     ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# %i = account, e.g. ice-cellar-aufraeumen@coder.service
+# Rules (Stefan 2026-12-01), see ice-cellar.sh:
+#   claudes  everything from 24 h, then 1/day 14 days, 1/week 8 weeks, 1/month 12 months
+#   zimmer   1/day 7 days, 1/week 8 weeks, 1/month 12 months
+# Logs: journalctl -u ice-cellar-aufraeumen@coder
+
+[Unit]
+Description=Ice Cellar: housekeeping for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ice-cellar aufraeumen %i
+# WHY a fixed cache: see ice-cellar-claudes@.service (systemd sets no $HOME).
+CacheDirectory=ice-cellar
+Environment=RESTIC_CACHE_DIR=/var/cache/ice-cellar
+# WHY no timeout: prune can take a while on a large repo (photos).
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,21 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: housekeeping once a week                               ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Enable per room:  systemctl enable --now ice-cellar-aufraeumen@coder.timer
+#
+# WHY "weekly" + Persistent=true instead of a fixed time: "weekly" = Monday 00:00,
+# and barn is guaranteed to be off then. Persistent catches up on the run after
+# the first boot of the week. So we don't have to guess a time (lesson from 2026-12-01).
+# WHY RandomizedDelaySec=30min: barn should start up in peace first, and the rooms
+# should not all clean up at the same time.
+
+[Unit]
+Description=Ice Cellar: weekly housekeeping for %i
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

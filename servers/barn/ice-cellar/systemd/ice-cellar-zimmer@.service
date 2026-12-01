@@ -1,0 +1,32 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: back up the whole home of one room (throttled)         ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# %i = account, e.g. ice-cellar-zimmer@stefan.service
+# Started daily by ice-cellar-zimmer@.timer, or by hand:
+#   systemctl start --no-block ice-cellar-zimmer@stefan
+# Logs: journalctl -u ice-cellar-zimmer@stefan
+#
+# Several rooms queue up behind each other (lock in the script), only one
+# zimmer run uploads at a time. "claudes" runs keep going in parallel.
+
+[Unit]
+Description=Ice Cellar: room backup for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# WHY 3000 KiB/s (~25 Mbit/s): half of our 50 Mbit upload, so TV and phone
+# calls notice nothing (Stefan 2026-11-26). A dynamic throttle comes later
+# (idea 2026-12-01). Override without touching this file:
+# ICE_CELLAR_LIMIT_UPLOAD=… in /etc/ice-cellar/ice-cellar.env
+Environment=ICE_CELLAR_LIMIT_UPLOAD=3000
+EnvironmentFile=-/etc/ice-cellar/ice-cellar.env
+ExecStart=/usr/local/sbin/ice-cellar zimmer %i
+# WHY a fixed cache: see ice-cellar-claudes@.service (systemd sets no $HOME).
+CacheDirectory=ice-cellar
+Environment=RESTIC_CACHE_DIR=/var/cache/ice-cellar
+# WHY no timeout: the first run of a room can take hours (photos ~4 h).
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle

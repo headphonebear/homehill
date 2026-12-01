@@ -1,0 +1,27 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: back up the Claude of one room (head + workplace)      ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# %i = account, e.g. ice-cellar-claudes@coder.service
+# Started by ice-cellar-claudes@.timer every 15 minutes while barn is on.
+# Logs: journalctl -u ice-cellar-claudes@coder
+#
+# WHY a systemd unit instead of "just run it": on 2026-11-30 the photo
+# backup died along with the Claude session that had started it. A unit belongs
+# to the system and runs to completion, no matter who is logged in.
+
+[Unit]
+Description=Ice Cellar: Claude backup for %i
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ice-cellar claudes %i
+# WHY a fixed cache: systemd sets no $HOME, so restic runs without a local
+# cache and fetches the index from the box again every 15 minutes (first test run
+# 2026-12-01: "unable to open cache"). CacheDirectory= creates /var/cache/ice-cellar.
+CacheDirectory=ice-cellar
+Environment=RESTIC_CACHE_DIR=/var/cache/ice-cellar
+# WHY low priority: barn is a desktop, the backup must not get in the way.
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,24 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: room backup once a day                                 ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Enable per room:  systemctl enable --now ice-cellar-zimmer@stefan.timer
+#
+# WHY daily instead of weekly (2026-12-01): the timer remembers that it STARTED,
+# not whether the run SUCCEEDED. If barn is shut down mid-run, a weekly timer would
+# only retry a week later. Daily, the retry comes the next day. A run with no
+# changes takes seconds. Whether 20:00 fits is still being tested (Stefan).
+# WHY Persistent=true: barn is a desktop and is often off at the scheduled time.
+# systemd remembers the missed run and catches up after the next boot.
+# The throttle + lock in the service keep that from bothering anyone.
+# WHY RandomizedDelaySec: after boot, barn should start up in peace first.
+
+[Unit]
+Description=Ice Cellar: daily room backup for %i
+
+[Timer]
+OnCalendar=*-*-* 20:00
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target
