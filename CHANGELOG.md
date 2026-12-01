@@ -13,6 +13,26 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-01] "A Cellar for the Claudes" 🧊
+Ice Cellar, the backup for barn. The name dates from 2026-11-18, the Storage Box
+from 2026-11-24. Since then every room went into the cellar by hand, and from today
+it runs on its own.
+
+### Added
+- **Hetzner Storage Box `ice-cellar`** (project `homehill`, Falkenstein, BX21/5 TB). restic over SFTP (port 23), **one repo + one key per room** (`barn/<room>`), keys in Bitwarden/Vaultwarden, group "Ice Cellar". All 8 rooms on barn initialized. 7 with a first snapshot, `stefan` (photos, ~70 GB) still to come
+- **`servers/barn/ice-cellar/`**: script `ice-cellar` with three modes + systemd templates:
+  - `ice-cellar-claudes@` = head (`~/.claude`) + workplace of each Claude, **every 15 min** while barn is on. Enabled for 6 Claudes
+  - `ice-cellar-zimmer@` = whole home, **daily 20:00** + catch-up after boot, throttled to ~25 Mbit/s, rooms queue one after another (flock). Installed, timers not enabled yet
+  - `ice-cellar-aufraeumen@` = `forget` + `prune` **weekly** (claudes: everything 24 h, 14 d, 8 w, 12 m; zimmer: 7 d, 8 w, 12 m). Enabled for all 8 rooms
+- **`common.exclude`**: caches, build litter, reinstallable tools, browser profiles and **secrets** (`.ssh`, `.claude.json`, `.credentials.json`, `gh` token …, they belong in Bitwarden, not in the cellar). The lists per room deliberately stay **out of this public repo** and live only on barn in `/etc/ice-cellar/`
+
+### Lessons
+- A long upload started as a background task of a Claude session dies with the session (2026-11-30, photo run aborted at 4 %). Hence systemd units
+- systemd sets no `$HOME` → restic needs a fixed `RESTIC_CACHE_DIR`, otherwise it fetches the index from the box again every 15 minutes
+- Restore tested 2026-11-26: partial restore, owners/permissions/mtime preserved, `git fsck` clean, `check --read-data` without errors
+
+---
+
 ## [2026-11-07] "A Key to the Studio" 🎧
 `mk3` asked in Hive thread `mk3-katalog` to see what's on the shelf. Now it can — and keep its own lists next to the catalog.
 

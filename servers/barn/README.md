@@ -28,6 +28,12 @@ Barn follows the Homehill UID/GID schema (2001-2010):
 
 See `homehill/docs/homehill_uid_schema.md` for full details.
 
+## Backup 🧊
+
+Every room on barn is backed up by **Ice Cellar** (restic → Hetzner Storage Box):
+the Claudes every 15 minutes, whole homes daily (throttled). Details, restore
+and how to add new rooms: [`ice-cellar/README.md`](ice-cellar/README.md).
+
 ## Docker Services
 
 All services run via Docker Compose in isolated subdirectories under `docker/`.

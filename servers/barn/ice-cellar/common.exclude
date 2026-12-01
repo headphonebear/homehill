@@ -1,0 +1,64 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊 — common excludes for EVERY account (draft 2026-11-24)  ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Principle: back up the whole home, exclude only what is listed here
+# plus the account's own <account>.exclude.
+# WHY excludes instead of includes: an include list forgets new folders
+# (coder's walkthrough: ~/backups and an unpushed commit would have been missed).
+#
+# restic semantics (to verify with --dry-run): a pattern without a leading "/"
+# matches at any depth, e.g. ".cache" also matches ~/projects/x/.cache.
+
+# ── Caches: refill themselves ────────────────────────────────────────────
+.cache
+.npm
+.nuget
+.local/share/NuGet
+.local/share/uv
+.local/share/virtualenv
+.local/share/Trash
+.triton
+
+# ── Build and package litter: comes back from source ────────────────────
+node_modules
+# .venv* also catches variants like .venv-v1 (headphonebear/atelier/mcp, 2026-11-30)
+.venv*
+venv
+__pycache__
+.esphome
+.cargo
+snap
+# Blender's automatic predecessor copy (the real .blend is kept)
+*.blend1
+
+# ── Reinstallable tools and app profiles ─────────────────────────────────
+.oh-my-zsh
+.local/share/JetBrains
+.config/Claude
+
+# ── Scratch: "tmp" right in the home ─────────────────────────────────────
+/home/*/tmp
+
+# ── Secrets: belong in Bitwarden, NOT in the Ice Cellar (Stefan 2026-11-24)
+.ssh
+.gnupg
+.kube
+.s3cfg
+.git-credentials
+.claude.json
+.claude.json.*
+.docker/config.json
+.config/homehill/secrets.env
+# Found by the dry-run on 2026-11-24 (login tokens that look harmless):
+.claude/.credentials.json
+.config/gh/hosts.yml
+.config/rclone
+# Browser profiles: cookies, saved logins, plus a lot of cache
+.config/google-chrome
+.config/Google
+.config/chromium
+.mozilla
+snap/firefox
+
+# ── Claude Code plugins: reinstallable from the marketplace ──────────────
+.claude/plugins

@@ -1,0 +1,20 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ Ice Cellar 🧊: Claude backup every 15 minutes while barn is on        ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Enable per room:  systemctl enable --now ice-cellar-claudes@coder.timer
+#
+# WHY no fixed time of day: barn is off at night (Stefan 2026-12-01). So
+# instead of a time: 5 minutes after boot, then every 15 minutes.
+# WHY RandomizedDelaySec: six rooms should not all knock on the Storage Box
+# in the same second.
+
+[Unit]
+Description=Ice Cellar: Claude backup for %i every 15 min
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
