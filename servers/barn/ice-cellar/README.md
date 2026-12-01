@@ -68,7 +68,7 @@ journalctl -u ice-cellar-claudes@coder -n 20
 journalctl -u 'ice-cellar-zimmer@*' --since today
 
 # Did anything fail?
-systemctl --failed 'ice-cellar-*'
+systemctl list-units --failed 'ice-cellar-*'
 
 # Which snapshots does a room have?
 sudo restic -r sftp:ice-cellar:barn/coder --password-file /root/.config/ice-cellar/coder.pass snapshots
