@@ -146,6 +146,12 @@ kube-prometheus-stack:
       size: 5Gi
       # WHY: Store Grafana dashboards, settings, and users in persistent storage
       # 5 GB is plenty (Grafana DB is small, mostly SQLite)
+      extraPvcLabels:
+        recurring-job.longhorn.io/source: enabled
+        recurring-job-group.longhorn.io/ice-cellar: enabled
+      # WHY: Grafana joins the Ice Cellar 🧊 (2026-12-02) — dashboards and users
+      # are rebuildable only "with effort". Prometheus/VictoriaMetrics do NOT:
+      # pure history, ~127 GB. See storage/orchard/templates/recurringjobs.yaml.
 
     # ┌────────────────────────────────────────────────────────────────────────┐
     # │ Data Sources (Prometheus + VictoriaMetrics)                            │

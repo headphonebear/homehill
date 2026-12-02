@@ -9,8 +9,8 @@
 # ║ Checked in the v0.153.0 source, 2026-11-04. So: ONLY ever copies in here —   ║
 # ║ never point a library at someone's original folder.                          ║
 # ║                                                                            ║
-# ║ ⚠️  NO OFF-CLUSTER BACKUP YET (Longhorn has no backup target). The source     ║
-# ║ folders on tinkerbear's / Bärin's side stay until that's fixed.              ║
+# ║ 🧊 Off-cluster backup since 2026-12-02 (Longhorn → S3, labels below). The    ║
+# ║ source folders stay until the first restore test has passed.                ║
 # ╚════════════════════════════════════════════════════════════════════════════╝
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -19,6 +19,10 @@ metadata:
   namespace: manyfold
   labels:
     app: manyfold
+    # WHY these two labels: this PVC joins the Ice Cellar 🧊 — Longhorn backs it
+    # up to S3 daily + weekly. See storage/orchard/templates/recurringjobs.yaml.
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/ice-cellar: enabled
 spec:
   accessModes:
     - ReadWriteOnce

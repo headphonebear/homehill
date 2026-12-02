@@ -54,10 +54,8 @@ longhorn:
     # Longhorn creates subdirectories: replicas/, engine-binaries/, logs/, etc.
 
 
-    backupTarget: ""
-    # WHY: No backup target configured initially
-    # TODO: Add S3 backup target later (see TODO section at bottom)
-    # Example: s3://longhorn-backups@us-east-1/orchard-backups
+    # (backupTarget moved to `defaultBackupStore` below — Longhorn >= 1.8 ignores
+    #  it here. See "Backup Target (Ice Cellar 🧊)".)
 
     storageOverProvisioningPercentage: 200
     # WHY: Allow provisioning up to 200% of available storage
@@ -124,6 +122,34 @@ longhorn:
     # converge the data plane on their own — no manual per-volume `kubectl patch`.
     # 3 = gentle for a 3-node homelab (bounded concurrency, no I/O storm).
     # See memory: longhorn-1110-imleak-fix.
+
+  # ╔──────────────────────────────────────────────────────────────────────────╗
+  # ║ Backup Target (Ice Cellar 🧊) — added 2026-12-02                         ║
+  # ╚──────────────────────────────────────────────────────────────────────────╝
+  # WHY: Until now Longhorn had NO copy outside Orchard. 3 replicas protect
+  # against a dead disk, not against deletion, corruption or losing the cluster.
+  # Which volumes actually get backed up is decided per PVC by a label, see
+  # templates/recurringjobs.yaml. Restore: Longhorn UI → Backup → pick volume.
+
+  defaultBackupStore:
+    backupTarget: s3://homehill-backups@nbg1/orchard/longhorn
+    # WHY this bucket: Hetzner Object Storage in the `homehill` project,
+    # Nürnberg. Homehill's backups belong in Homehill's project (the old
+    # `bearbackups` bucket lives in Farhills/hel1 and is being retired).
+    # Nürnberg ≠ Falkenstein (Storage Box) → two sites for the important stuff.
+    # Format: s3://<bucket>@<region>/<prefix>. One bucket, prefixes per source:
+    # orchard/longhorn, orchard/<app> (CNPG), later webdump/outline.
+
+    backupTargetCredentialSecret: longhorn-s3-backup
+    # WHY: SealedSecret in templates/longhorn-s3-backup-sealedsecret.yaml with
+    # AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_ENDPOINTS
+    # (https://nbg1.your-objectstorage.com — without it Longhorn talks to AWS).
+    # Plaintext lives only in Bitwarden. Re-seal recipe (zsh!):
+    #   read -rs "AK?Access Key: "; read -rs "SK?Secret Key: "
+    #   kubectl create secret generic longhorn-s3-backup -n longhorn-system \
+    #     --from-env-file=<(printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_ENDPOINTS=https://nbg1.your-objectstorage.com\n' "$AK" "$SK") \
+    #     --dry-run=client -o yaml | kubeseal --controller-name sealed-secrets \
+    #     --controller-namespace kube-system -o yaml > templates/longhorn-s3-backup-sealedsecret.yaml
 
   # ╔──────────────────────────────────────────────────────────────────────────╗
   # ║ Longhorn UI (Dashboard)                                                  ║
@@ -227,7 +253,9 @@ longhorn:
 ## TODO: Enable Longhorn UI with secure access
 ##       [... existing IngressRoute example ...]
 #
-## PHASE 4: Disaster Recovery (optional, lower priority)
+## PHASE 4: Disaster Recovery — ✅ DONE 2026-12-02 (Ice Cellar 🧊): S3 target in
+##   `defaultBackupStore` above + RecurringJobs in templates/recurringjobs.yaml.
+##   Notes below kept for history.
 ## TODO: Configure S3 backup target for disaster recovery
 ##       NOTE: Requires external S3-compatible storage (AWS/Wasabi/Backblaze/MinIO)
 ##       Alternative: NFS backup target to NAS
