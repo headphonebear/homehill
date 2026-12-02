@@ -1,0 +1,144 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ outline-mirror — nightly: fetch → attachments → restore test              ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+# Three steps, one Pod. Init containers run one after another and the restore
+# only runs if fetching worked:
+#   1. fetch        (root)  ssh webdump → /dumps/<date>/{outline,authentik}.dump,
+#                           then prune: keep the newest 14 nights
+#   2. attachments  (root)  rclone sync S3 `bearnotes` → /dumps/attachments
+#   3. restore      (pg)    newest outline.dump → outline-mirror-db, count docs
+# A failed step = failed Job → visible in `kubectl -n outline-mirror get jobs`.
+#
+# Run by hand:  kubectl -n outline-mirror create job --from=cronjob/outline-mirror outline-mirror-manual
+# Logs:         kubectl -n outline-mirror logs job/<name> --all-containers
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: outline-mirror
+spec:
+  schedule: "30 1 * * *"
+  # (no `timeZone:` — the API server on apple has no tzdata and rejects even
+  #  "Etc/UTC"; without it the controller uses its own clock, which is UTC.)
+  # WHY 01:30 UTC: before CNPG (03:00) and the Longhorn Ice Cellar job (03:30),
+  # so the fresh dumps go off-site in the same night. Outline is mostly
+  # written to in the evening (Europe/Berlin), which is over by then.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      # WHY 30 min: a normal run takes well under a minute (~25 MB).
+      template:
+        metadata:
+          labels:
+            app: outline-mirror
+        spec:
+          restartPolicy: Never
+          volumes:
+            - name: dumps
+              persistentVolumeClaim:
+                claimName: outline-mirror-dumps
+            - name: ssh
+              secret:
+                secretName: outline-mirror-ssh
+                defaultMode: 0400
+                # WHY 0400: ssh refuses private keys readable by others.
+          initContainers:
+            # ── 1. fetch ─────────────────────────────────────────────────────
+            - name: fetch
+              image: docker.io/library/alpine:3.24.4
+              # WHY apk at runtime: no official image ships just an ssh client.
+              # Pinned Alpine → the package set is that release's, not random.
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  apk add --no-cache --quiet openssh-client
+                  D=/dumps/$(date -u +%F)
+                  mkdir -p "$D"
+                  for db in outline authentik; do
+                    ssh -i /ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes \
+                        -o UserKnownHostsFile=/ssh/known_hosts -o ConnectTimeout=20 \
+                        bearadmin@65.108.249.214 "$db" > "$D/$db.dump.part"
+                    # WHY check the magic bytes: an error message is also "output".
+                    head -c 5 "$D/$db.dump.part" | grep -q PGDMP \
+                      || { echo "FEHLER: $db ist kein pg_dump"; exit 1; }
+                    mv "$D/$db.dump.part" "$D/$db.dump"
+                    echo "fetch: $db $(wc -c < "$D/$db.dump") bytes → $D"
+                  done
+                  # keep the newest 14 nights (older ones live in Longhorn backups)
+                  ls -1d /dumps/20??-??-?? | sort | head -n -14 | xargs -r rm -rf
+                  echo "fetch: $(ls -1d /dumps/20??-??-?? | wc -l) Nächte auf dem Volume"
+              volumeMounts:
+                - { name: dumps, mountPath: /dumps }
+                - { name: ssh, mountPath: /ssh, readOnly: true }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 128Mi }
+            # ── 2. attachments ───────────────────────────────────────────────
+            - name: attachments
+              image: docker.io/rclone/rclone:1.76.0
+              args: ["sync", ":s3:bearnotes", "/dumps/attachments", "--stats-one-line", "-v"]
+              # WHY sync (not copy): the folder mirrors the bucket; deleted
+              # attachments disappear here too, but stay in the Longhorn
+              # backups for 14 days / 8 weeks.
+              env:
+                - { name: RCLONE_S3_PROVIDER, value: Other }
+                - { name: RCLONE_S3_ENDPOINT, value: "https://hel1.your-objectstorage.com" }
+                - { name: RCLONE_S3_ENV_AUTH, value: "true" }
+                # WHY a Farhills key: `bearnotes` lives in the Farhills project
+                # (until it moves to homehill). Same key the CNPG backups already
+                # use; re-sealed for this namespace without anyone seeing it.
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: outline-mirror-s3-farhills, key: AWS_ACCESS_KEY_ID } }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: outline-mirror-s3-farhills, key: AWS_SECRET_ACCESS_KEY } }
+              volumeMounts:
+                - { name: dumps, mountPath: /dumps }
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { memory: 256Mi }
+          containers:
+            # ── 3. restore test ──────────────────────────────────────────────
+            - name: restore
+              image: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  D=$(ls -1d /dumps/20??-??-?? | sort | tail -1)
+                  echo "restore: aus $D"
+                  # DROP/CREATE are separate -c calls: DROP DATABASE can't run
+                  # inside a transaction block.
+                  psql -v ON_ERROR_STOP=1 -q \
+                    -c 'DROP DATABASE IF EXISTS outline WITH (FORCE)' \
+                    -c 'CREATE DATABASE outline OWNER outline'
+                  # WHY --role=outline: objects end up owned by the app user,
+                  # so a stage-2 Outline can use this DB as is. Its extensions
+                  # (uuid-ossp, pg_trgm, unaccent, btree_gin) are "trusted",
+                  # the DB owner may create them.
+                  pg_restore --no-owner --no-privileges --role=outline \
+                             --exit-on-error -d outline "$D/outline.dump"
+                  psql -d outline -tA -c "
+                    SELECT 'restore: Collections=' || (SELECT count(*) FROM collections WHERE \"deletedAt\" IS NULL)
+                        || ' Dokumente=' || (SELECT count(*) FROM documents WHERE \"deletedAt\" IS NULL)
+                        || ' Nutzer=' || (SELECT count(*) FROM users)
+                        || ' neuestes Update=' || (SELECT max(\"updatedAt\") FROM documents)"
+                  # Authentik is only kept as dump (no mirror DB yet): at least
+                  # prove the file is a readable archive.
+                  echo "restore: authentik.dump lesbar, $(pg_restore -l "$D/authentik.dump" | grep -c 'TABLE DATA') Tabellen"
+                  echo "outline-mirror: OK ✅"
+              env:
+                - { name: PGHOST, value: outline-mirror-db-rw }
+                - { name: PGDATABASE, value: postgres }
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: outline-mirror-db-superuser, key: username } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: outline-mirror-db-superuser, key: password } }
+              volumeMounts:
+                - { name: dumps, mountPath: /dumps, readOnly: true }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 512Mi }

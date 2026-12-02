@@ -1,0 +1,15 @@
+#!/bin/sh
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ homehill-dump — the ONLY thing Orchard's outline-mirror key may run  ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Bound in ~/.ssh/authorized_keys via command="…",restrict (2026-12-02).
+# Orchard (CronJob outline-mirror) pulls the nightly dumps from here, so
+# webdump holds NO backup credentials. Source of truth: homehill repo,
+# clusters/apps/outline-mirror/orchard/webdump/homehill-dump.
+# WHY docker exec without -t: no TTY = binary-safe stdout for pg_dump -Fc.
+set -eu
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  outline)   exec docker exec outline-postgres-1   pg_dump -U outline   -d outline   -Fc ;;
+  authentik) exec docker exec authentik-postgresql-1 pg_dump -U authentik -d authentik -Fc ;;
+  *) echo "homehill-dump: allowed: outline | authentik" >&2; exit 2 ;;
+esac

@@ -1,0 +1,9 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ outline-mirror — Namespace (GitOps-managed, same pattern as manyfold)      ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outline-mirror
+  labels:
+    app: outline-mirror

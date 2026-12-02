@@ -1,0 +1,27 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ outline-mirror — Orchard pulls Outline (webdump) home every night 🧊       ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+# WHY this app exists (2026-12-02): Outline on webdump (Farhills, public VPS)
+# had NO backup — the book that explains how to rebuild everything else.
+# Stage 1 (this): nightly dumps of Outline + Authentik + the attachments land
+# on a Longhorn volume (→ Ice Cellar → S3), and the Outline dump is restored
+# into a local Postgres every night = an automatic restore test.
+# Stage 2 (later): a ready-to-start Outline on Orchard, login via a Homehill
+# Authentik (see Outline „Was der Bär bauen will“).
+#
+# WHY Orchard pulls (and webdump does NOT push): webdump faces the internet and
+# was compromised once (Joomla, 2026). It must hold no backup credentials. The
+# only thing Orchard's SSH key may do there is print a dump (forced command,
+# webdump/homehill-dump). barn was rejected as puller: not a server (Stefan).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: outline-mirror
+
+resources:
+  - namespace.yaml
+  - database.yaml
+  - pvc.yaml
+  - ssh-sealedsecret.yaml
+  - s3-farhills-sealedsecret.yaml
+  - cronjob.yaml
