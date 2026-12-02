@@ -18,6 +18,7 @@
 #   isley/isley-uploads                         grow photos                   → isley/orchard/pvc.yaml
 #   manyfold/manyfold-libraries                 3D models                     → manyfold/orchard/pvc.yaml
 #   monitoring/monitoring-grafana               dashboards, users             → monitoring/orchard/values.yaml
+#   netbox/netbox-media                         device photos (from 2026-12)  → netbox/orchard/templates/media-pvc.yaml
 # NOT in: memos-data (thumbnail cache), prometheus, victoriametrics, *-db-1.
 #
 # WHY two by hand: their charts give no way to set PVC labels from Git.

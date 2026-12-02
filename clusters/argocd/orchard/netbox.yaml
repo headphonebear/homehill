@@ -1,0 +1,53 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ NetBox Application                                                         ║
+# ║ Inventory + IPAM for Homehill's hardware and network — and the future       ║
+# ║ Ansible inventory. Bundles the CNPG database + its S3-backup SealedSecret,  ║
+# ║ a small Valkey, the media PVC (Ice Cellar), the IngressRoute, the config/    ║
+# ║ superuser SealedSecrets, and (via the netbox-community subchart) the NetBox  ║
+# ║ server + worker.                                                             ║
+# ║                                                                            ║
+# ║ DEPLOY ORDER: needs the cnpg operator (wave -2) for its CRDs. Default        ║
+# ║ wave 0. FRESH INSTALL — the CNPG Cluster comes up empty; NetBox pods may     ║
+# ║ crashloop until the DB is Ready, then migrate and settle on their own.       ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: netbox
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/headphonebear/homehill.git
+    targetRevision: main
+    path: clusters/apps/netbox/orchard
+
+    helm:
+      releaseName: netbox
+      # WHY `netbox`: the subchart names its Service/Deployments after the
+      # release — templates/ingressroute.yaml relies on the Service being `netbox`.
+      valueFiles:
+        - values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: netbox
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: false
+      # WHY selfHeal:false — stateful (CNPG Postgres + an RWO media PVC shared
+      # by two pods). Deliberate, manual `argocd app sync`, same caution class
+      # as vaultwarden, memos and monitoring.
+
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      # WHY ServerSideApply: declares a CNPG `Cluster` CR; SSA plays nicely with
+      # the operator's own field ownership (same as vaultwarden).

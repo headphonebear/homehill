@@ -1,0 +1,35 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🗄️ NetBox Umbrella Chart for Orchard                                       ║
+# ║ The place for Homehill's hardware + network FACTS: every device that joins  ║
+# ║ the IP network (Ethernet/WLAN), what's plugged into it, what stores data,   ║
+# ║ which IP/MAC, which room. Outline keeps the WHY/HOW and links here.         ║
+# ║ Also the future Ansible inventory (netbox.netbox.nb_inventory).             ║
+# ║                                                                            ║
+# ║ Wraps the official netbox-community chart; local templates/ add the CNPG    ║
+# ║ database + S3 backup, a small Valkey, the media PVC (Ice Cellar), the        ║
+# ║ IngressRoute and the SealedSecrets.                                          ║
+# ║                                                                            ║
+# ║ After editing the dependency below: `helm dependency build` to refetch the  ║
+# ║ .tgz (gitignored — only Chart.lock is committed). ArgoCD does this server-   ║
+# ║ side automatically.                                                         ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v2
+name: netbox-orchard
+description: NetBox at Homehill — inventory, IPAM and Ansible source for hardware + network
+type: application
+version: 1.0.0
+
+dependencies:
+  - name: netbox
+    repository: oci://ghcr.io/netbox-community/netbox-chart
+    version: "8.4.3"
+    # WHY: the official community chart, now published ONLY as OCI on ghcr.io
+    # (no classic index.yaml repo any more). Pinned — chart 8.4.3 ships NetBox
+    # v4.7.6. Its values live under the `netbox:` key in values.yaml.
+    #
+    # WHY we switch OFF its bundled postgresql + valkey subcharts (values.yaml):
+    # both are bitnami charts, and the Valkey default is `bitnami/valkey:latest`
+    # — bitnami images AND :latest, twice against house rules. We bring our own:
+    # CNPG for Postgres (backups!), a tiny official-image Valkey for cache/queue.
+    # The subcharts stay in Chart.lock (the chart declares them), but with
+    # `enabled: false` they render nothing.
