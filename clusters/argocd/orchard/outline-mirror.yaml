@@ -1,0 +1,32 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ ArgoCD Application: outline-mirror (Orchard pulls Outline home) 🧊         ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+# Kustomize app (no upstream chart), same pattern as manyfold/isley.
+# See clusters/apps/outline-mirror/orchard/kustomization.yaml for the WHY.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: outline-mirror
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/headphonebear/homehill.git
+    targetRevision: main
+    path: clusters/apps/outline-mirror/orchard
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: outline-mirror
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: false
+      # WHY selfHeal:false: RWO Longhorn PVC + CNPG, same call as the other
+      # stateful apps (Multi-Attach caution).
+    syncOptions:
+      - CreateNamespace=false
+      # WHY false: namespace.yaml is part of the app.

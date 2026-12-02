@@ -1,0 +1,27 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ outline-mirror-dumps — the actual backup: dumps + attachments             ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+# Layout:  /dumps/<YYYY-MM-DD>/outline.dump      pg_dump -Fc of Outline
+#          /dumps/<YYYY-MM-DD>/authentik.dump    pg_dump -Fc of Authentik
+#          /dumps/attachments/                   copy of S3 bucket `bearnotes`
+# The CronJob keeps the newest 14 nights. Longhorn ships the volume to S3
+# daily + weekly (Ice Cellar labels below), so older states live there.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outline-mirror-dumps
+  labels:
+    app: outline-mirror
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/ice-cellar: enabled
+    # WHY: this is the off-site copy of Outline. See
+    # storage/orchard/templates/recurringjobs.yaml.
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 2Gi
+      # WHY 2Gi: one night ≈ 3 MB (Outline) + 17 MB (Authentik) + 3 MB
+      # attachments (2026-12-02) → 14 nights ≈ 0.3 GB. Lots of headroom.

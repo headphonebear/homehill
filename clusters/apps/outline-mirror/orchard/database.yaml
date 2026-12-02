@@ -1,0 +1,34 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ outline-mirror-db — the local twin of Outline's Postgres                  ║
+# ║ Wiped and refilled from the newest dump every night by the CronJob.        ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+# WHY no `backup:` section (unlike the other CNPG clusters): this database is
+# DERIVED. The real backup is the dump files on the outline-mirror-dumps PVC
+# (Longhorn → S3). Backing up a copy of a copy would only add WAL traffic: a
+# nightly full restore rewrites the whole DB.
+# WHY same image as the other clusters: pg_restore 18 reads the pg 16 dumps
+# from webdump; one Postgres image in the cluster to keep current.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: outline-mirror-db
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+  enableSuperuserAccess: true
+  # WHY superuser: the nightly restore drops + recreates the `outline`
+  # database, which the app owner may not do. Secret: outline-mirror-db-superuser.
+  storage:
+    size: 2Gi
+    storageClass: longhorn
+    # WHY 2Gi: Outline's DB is ~21 MB as dump, ~80 MB on disk (2026-12-02).
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  bootstrap:
+    initdb:
+      database: outline
+      owner: outline
