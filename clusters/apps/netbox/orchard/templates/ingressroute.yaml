@@ -1,0 +1,45 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ NetBox IngressRoute — https://netbox.homehill.de                           ║
+# ║ Repo convention: an HTTP→HTTPS redirect plus the HTTPS route, TLS via the   ║
+# ║ shared *.homehill.de wildcard (default TLSStore).                            ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: netbox-http
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`{{ .Values.app.host }}`)
+      kind: Rule
+      middlewares:
+        - name: redirect-https
+          namespace: traefik
+          # WHY: the shared redirect middleware every other app uses.
+      services:
+        - name: netbox
+          port: 80
+          # WHY: the subchart's Service is named after the release (`netbox`)
+          # and exposes port 80 → container `http`. Verified via `helm template`.
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: netbox-https
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.app.host }}`)
+      kind: Rule
+      services:
+        - name: netbox
+          port: 80
+  tls:
+    secretName: homehill-wildcard-tls
+    # WHY: the *.homehill.de wildcard from cert-manager, exposed via the
+    # default TLSStore — same reference as every other app.

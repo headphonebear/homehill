@@ -1,0 +1,98 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ NetBox PostgreSQL — CloudNativePG Cluster + ScheduledBackup                ║
+# ║ Single-instance PG with continuous WAL archiving + nightly base backups to  ║
+# ║ Hetzner Object Storage (bucket `bearbackups`, prefix orchard/netbox).        ║
+# ║                                                                            ║
+# ║ FRESH INSTALL: the Cluster comes up EMPTY (bootstrap.initdb); NetBox runs    ║
+# ║ its own Django migrations on first start. No cutover dance.                 ║
+# ║                                                                            ║
+# ║ WHY this backup matters (Stefan, 2026-12-02): the inventory is HAND WORK —   ║
+# ║ "I'm not putting the work in twice because we were too lazy to set up a     ║
+# ║ backup." WAL + nightly base = point-in-time recovery, which also covers a    ║
+# ║ Claude script that writes garbage (Claude has write access by design).      ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.database.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  instances: 1
+  # WHY: one instance, same as vaultwarden/memos. Durability = Longhorn block
+  # replication in-cluster + S3 backups outside.
+
+  # WHY no imageName: the operator's default PostgreSQL image
+  # (ghcr.io/cloudnative-pg/postgresql — first-party, not bitnami).
+
+  # ── NODE MAINTENANCE TOGGLE ─────────────────────────────────────────────────
+  # WHY: instances:1 → CNPG's primary PDB blocks `kubectl drain` forever.
+  # Flip inProgress:true + sync BEFORE draining, back to false afterwards.
+  # Full story in vaultwarden/orchard/templates/database.yaml.
+  nodeMaintenanceWindow:
+    inProgress: false
+    reusePVC: true
+
+  smartShutdownTimeout: 30
+  # WHY: don't wait the default 180 s for NetBox's pooled connections to hang
+  # up on a DB restart — 30 s smart, then a clean fast shutdown. Same reasoning
+  # (and measurement, 2026-11-12) as vaultwarden.
+
+  storage:
+    size: {{ .Values.database.storageSize }}
+    storageClass: {{ .Values.database.storageClass }}
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+    # WHY: a household inventory is a few thousand rows. Memory limit as a
+    # guardrail, no CPU limit (don't throttle checkpoints).
+
+  bootstrap:
+    initdb:
+      database: netbox
+      owner: netbox
+      # WHY: CNPG generates the password into secret `{{ .Values.database.name }}-app`
+      # (key `password`). The netbox subchart reads it from there via
+      # externalDatabase.existingSecretName — no password duplicated in Git.
+
+  backup:
+    retentionPolicy: {{ .Values.backup.retention | quote }}
+    barmanObjectStore:
+      destinationPath: {{ .Values.backup.destinationPath | quote }}
+      endpointURL: {{ .Values.backup.endpointURL | quote }}
+      s3Credentials:
+        accessKeyId:
+          name: netbox-db-s3-backup
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: netbox-db-s3-backup
+          key: ACCESS_SECRET_KEY
+        # WHY: the SealedSecret in templates/s3-backup-sealedsecret.yaml,
+        # sealed strictly to `netbox-db-s3-backup` / namespace `netbox`.
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+      # WHY in-tree barmanObjectStore (not the plugin): same choice as the
+      # other CNPG apps — one pattern across the repo.
+---
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ Nightly base backup — WAL archiving runs continuously; this pins a fresh     ║
+# ║ base each night so restores/PITR stay fast and retention can prune.          ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ .Values.database.name }}-daily
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: "0 15 3 * * *"
+  # WHY 03:15 (6-field CNPG cron, leading seconds): quiet hours, and 15 min
+  # after vaultwarden's 03:00 so the two base backups don't pile onto the
+  # same bucket at the same second.
+  backupOwnerReference: self
+  cluster:
+    name: {{ .Values.database.name }}

@@ -1,0 +1,195 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🗄️ NetBox — values                                                         ║
+# ║ The top-level blocks (database, backup, valkey, media, app) feed OUR local  ║
+# ║ templates/; the `netbox:` block configures the upstream subchart (namespaced║
+# ║ by the dependency name — the subchart never sees the top-level keys).        ║
+# ║                                                                            ║
+# ║ Decisions behind this app (Stefan + coder, 2026-12-02) are in Outline /      ║
+# ║ Claude's memory: NetBox = the special place for hardware/network facts,      ║
+# ║ Outline links here; scope = everything on the IP network (Ethernet/WLAN,     ║
+# ║ NOT Bluetooth), what's plugged into it, what stores data.                    ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+
+# ── PostgreSQL (CloudNativePG) — read by templates/database.yaml ───────────────
+database:
+  name: netbox-db
+  # WHY: CNPG derives names from this — RW service `netbox-db-rw`, generated
+  # app credentials in secret `netbox-db-app` (key `password`).
+  storageSize: 5Gi
+  # WHY: thousands of rows, not millions; changelog for 2 years included. Ample
+  # headroom, and Longhorn expands online.
+  storageClass: longhorn
+
+# ── S3 backup target (Hetzner Object Storage) — read by templates/database.yaml ─
+backup:
+  destinationPath: s3://bearbackups/orchard/netbox
+  # WHY: shared bucket, per-app prefix (memos/vaultwarden precedent).
+  endpointURL: https://hel1.your-objectstorage.com
+  retention: "30d"
+  # WHY 30d: PITR window for "oops, that import was wrong" — a month to notice.
+  # (The 2-year history of WHO changed WHAT lives inside NetBox: changelog.)
+
+# ── Valkey (cache + task queue) — read by templates/valkey.yaml ───────────────
+valkey:
+  name: netbox-valkey
+  tag: "9.1.4-alpine"
+  # WHY 9.1.4: newest patch of the 9.1 line (checked 2026-12-02); 9.2.0 is
+  # out but a fresh .0 buys a cache nothing. Official image, pinned.
+
+# ── Media PVC — read by templates/media-pvc.yaml ──────────────────────────────
+media:
+  claimName: netbox-media
+  size: 1Gi
+
+# ── IngressRoute — read by templates/ingressroute.yaml ────────────────────────
+app:
+  host: netbox.homehill.de
+  # WHY: internal-only, flat subdomain (Hetzner DNS-01 quirk). Pi-hole holds the
+  # A-record → apple (192.168.1.50), set by hand on dovecote.
+
+# ════════════════════════════════════════════════════════════════════════════
+# ── Upstream netbox-community/netbox subchart ────────────────────────────────
+# ════════════════════════════════════════════════════════════════════════════
+netbox:
+  image:
+    tag: "v4.7.6"
+    # WHY: pin explicitly (the chart would default to its appVersion) so the
+    # running version is readable right here.
+
+  # ── Secrets: ALWAYS from our SealedSecrets, never chart-generated ───────────
+  existingSecret: netbox-config
+  superuser:
+    existingSecret: netbox-superuser
+  # ╔══════════════════════════════════════════════════════════════════════════╗
+  # ║ WHY this is NOT optional with ArgoCD: left empty, the chart generates     ║
+  # ║ secret_key, the superuser password, its API token (uuidv4) and the API     ║
+  # ║ token PEPPER at render time and relies on Helm's `lookup` to keep them     ║
+  # ║ stable. ArgoCD renders with `helm template` — no lookup — so EVERY sync    ║
+  # ║ would mint new values: sessions logged out, and with a new pepper every     ║
+  # ║ v2 API token (Claude's, the Bärin-Claude's) silently stops working.        ║
+  # ║ Keys expected (see templates/*-sealedsecret.yaml):                         ║
+  # ║   netbox-config:    secret_key, api_token_peppers, email_password          ║
+  # ║   netbox-superuser: username, password, email, api_token                  ║
+  # ╚══════════════════════════════════════════════════════════════════════════╝
+
+  allowedHosts:
+    - netbox.homehill.de
+  # WHY: Django refuses other Host headers. The pod IP is still allowed via
+  # allowedHostsIncludesPodIP (chart default true) — kubelet probes need it.
+
+  loginRequired: true
+  # WHY: chart default lets ANONYMOUS users read everything. Closed by default,
+  # like hive and vaultwarden. Read access = a user (or token) per person/Claude.
+
+  changelogRetention: 730
+  # WHY 2 years (default 90 days): the changelog is our audit trail — who
+  # (Stefan, claude-coder, a script) changed what, before/after. Claude has
+  # WRITE access on purpose; the safety net is this log + the DB backup, not
+  # read-only. A homelab can sit untouched for months; 90 days is too short.
+
+  timeZone: Europe/Berlin
+
+  # ── Database: CNPG (bundled bitnami postgresql OFF) ─────────────────────────
+  postgresql:
+    enabled: false
+  externalDatabase:
+    host: netbox-db-rw
+    port: 5432
+    database: netbox
+    username: netbox
+    existingSecretName: netbox-db-app
+    existingSecretKey: password
+    # WHY: the CNPG-generated secret (see database block above). `-rw` is the
+    # primary's service — with one instance that's simply "the" database.
+    options:
+      sslmode: "require"
+      target_session_attrs: "read-write"
+      # WHY require: CNPG serves TLS out of the box; in-cluster or not, there's
+      # no reason to accept plaintext.
+
+  # ── Valkey: ours (bundled bitnami valkey:latest OFF) ────────────────────────
+  valkey:
+    enabled: false
+  tasksDatabase:
+    host: netbox-valkey
+    port: 6379
+    database: 0
+  cachingDatabase:
+    host: netbox-valkey
+    port: 6379
+    database: 1
+  # WHY two db numbers on one instance: NetBox's own recommended split — queue
+  # and cache must not collide. No password: see templates/valkey.yaml header.
+
+  # ── Media: our labelled PVC (Ice Cellar) ─────────────────────────────────────
+  persistence:
+    enabled: true
+    existingClaim: netbox-media
+
+  # ── Server + worker share ONE node (RWO media volume) ────────────────────────
+  # ╔══════════════════════════════════════════════════════════════════════════╗
+  # ║ WHY: server AND worker both mount netbox-media, which is RWO. RWO means    ║
+  # ║ "one NODE", not "one pod" — so both pods are fine as long as they sit on   ║
+  # ║ the same node. If they land on different nodes: Multi-Attach error, the    ║
+  # ║ second pod hangs in ContainerCreating (our classic, see TROUBLESHOOTING).   ║
+  # ║                                                                          ║
+  # ║ HOW: both carry the label homehill.de/netbox-media=mounted and both         ║
+  # ║ REQUIRE a pod with that label on their node. Same label on both is the     ║
+  # ║ trick: the scheduler lets the FIRST pod go anywhere (a pod may satisfy its  ║
+  # ║ own affinity term), the second follows it. Asymmetric affinity (only the    ║
+  # ║ worker following the server) would break on a server Recreate: the new     ║
+  # ║ server could pick another node than the still-running worker.              ║
+  # ╚══════════════════════════════════════════════════════════════════════════╝
+  podLabels:
+    homehill.de/netbox-media: mounted
+  affinity:
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              homehill.de/netbox-media: mounted
+
+  updateStrategy:
+    type: Recreate
+    # WHY: a RollingUpdate would run old + new NetBox side by side while the new
+    # one migrates the schema. Recreate = stop, migrate, start. A few seconds of
+    # downtime on a household inventory is nothing.
+
+  resourcesPreset: "none"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+    # WHY: the chart's "medium" preset is sized for real data centres. NetBox
+    # (Django + granian) idles around 300–500 MB. No CPU limit (startup
+    # migrations + static collection are bursty).
+
+  worker:
+    enabled: true
+    # WHY: runs background jobs — scripts, reports, webhooks, and NetBox's own
+    # system jobs (changelog pruning to the 730 days above!). Without a worker
+    # the retention setting would never be enforced.
+    podLabels:
+      homehill.de/netbox-media: mounted
+    affinity:
+      podAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                homehill.de/netbox-media: mounted
+    resourcesPreset: "none"
+    resources:
+      requests:
+        cpu: 50m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+
+  # housekeeping: left at the chart default (disabled). WHY: the chart documents
+  # the CronJob as "only useful before v4.6.0, afterwards the internal
+  # housekeeping takes over" (system job in the worker). Off = one less pod
+  # mounting the RWO media volume.

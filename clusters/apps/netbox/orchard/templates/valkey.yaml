@@ -1,0 +1,110 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ NetBox Valkey — cache + task queue (ephemeral, no volume)                  ║
+# ║ NetBox REQUIRES a Redis-compatible store: db 0 = background task queue      ║
+# ║ (RQ, used by the worker), db 1 = cache. Unlike Hive (Forgejo), there is no   ║
+# ║ "run without it" option.                                                    ║
+# ║                                                                            ║
+# ║ WHY our own instead of the chart's bundled one: the bundled subchart is      ║
+# ║ bitnami/valkey with tag `latest`. This is the OFFICIAL valkey/valkey image,  ║
+# ║ pinned.                                                                     ║
+# ║                                                                            ║
+# ║ WHY no persistence: nothing here is a source of truth. Lose it on restart → ║
+# ║ the cache rebuilds itself and at worst a queued background job (e.g. a       ║
+# ║ script run) has to be started again. All real data lives in Postgres.       ║
+# ║ So: emptyDir, RDB snapshots + AOF switched off, no Longhorn volume, no       ║
+# ║ backup — a second stateful component bought for nothing.                    ║
+# ║                                                                            ║
+# ║ WHY no password: ClusterIP only, reachable inside the cluster, and it holds ║
+# ║ nothing secret (cache + job queue of an inventory without secrets). Same    ║
+# ║ trust level as the rest of Orchard's in-cluster traffic.                    ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.valkey.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/part-of: netbox
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: valkey
+      app.kubernetes.io/part-of: netbox
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: valkey
+        app.kubernetes.io/part-of: netbox
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        # WHY 999: the `valkey` user baked into the official alpine image.
+        # Starting as that user directly skips the entrypoint's root→valkey
+        # privilege drop (nothing to drop) — and nothing needs root here.
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: "valkey/valkey:{{ .Values.valkey.tag }}"
+          args:
+            - --save
+            - ""
+            - --appendonly
+            - "no"
+            # WHY: pure in-memory. No RDB snapshots, no AOF — see header.
+          ports:
+            - name: valkey
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["valkey-cli", "ping"]
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: valkey
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+              # WHY: a household inventory's cache is tiny. The limit is a
+              # guardrail so a runaway queue can't eat a node.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              # WHY: the image's WORKDIR; must be writable even with saving
+              # off (readOnlyRootFilesystem above).
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.valkey.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/part-of: netbox
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: valkey
+    app.kubernetes.io/part-of: netbox
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey
