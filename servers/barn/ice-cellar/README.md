@@ -15,7 +15,7 @@ room's compartment.
 | Job | What | When | Status |
 |---|---|---|---|
 | **claudes** | The **head** (`~/.claude`: memory, conversations, settings) and the **workplace** of each Claude (e.g. `the_shed`, `porch`, `roofgarden`) | 5 min after boot, then **every 15 minutes** while barn is on | ✅ running |
-| **zimmer** | The **whole home** of the room (photos, models, renders …) | **daily 20:00**, missed runs after the next boot, **throttled to ~25 Mbit/s** | ⏸️ installed, timers not enabled yet |
+| **zimmer** | The **whole home** of the room (photos, models, renders …) | **daily 20:00**, missed runs after the next boot, **throttled to ~25 Mbit/s** | ✅ running |
 | **aufraeumen** | Thin out old snapshots (`forget`) and delete unneeded data (`prune`) | **once a week**, at the first boot of the week | ✅ running |
 
 **Why two backups instead of one:** the memory of all Claudes together is about 1 MB
@@ -150,10 +150,9 @@ sudo systemctl daemon-reload
 
 ## Known gaps
 
-- **zimmer timers are not enabled yet.** First the big first run of `stefan` (photos) has to go through.
 - **Open WebUI (ai)** is a SQLite database that gets copied during operation. It usually works, but isn't guaranteed. Better: a clean `sqlite3 .backup` before the run.
 - **No monitoring yet.** Planned: barn reports "last successful snapshot per room", and Prometheus on Orchard raises an alarm when it gets too old.
 - **Dynamic throttle** (idea): permanently a little bandwidth, more when idle, everything when nobody needs the line.
 - **Not covered by Ice Cellar here:** granary (music, its own trigger when the drive is plugged in), owlhome (the Bärin, by appointment), chick (Postgres `studio`), Orchard/Outline (to S3).
 
-*Built by Stefan 🐻 & Claude (`coder`) 🤖, 2026-11-24 to 2026-12-01.*
+*Built by Stefan 🐻 & Claude (`coder`) 🤖, 2026-11-24 to 2026-12-01. Overview in German: Outline „🧊 Ice Cellar — Backup (verifiziert)“, collection Homehill.*
