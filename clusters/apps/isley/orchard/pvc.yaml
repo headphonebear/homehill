@@ -11,6 +11,10 @@ metadata:
   namespace: isley
   labels:
     app: isley
+    # WHY these two labels: this PVC joins the Ice Cellar 🧊 — Longhorn backs it
+    # up to S3 daily + weekly. See storage/orchard/templates/recurringjobs.yaml.
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/ice-cellar: enabled
 spec:
   accessModes:
     - ReadWriteOnce

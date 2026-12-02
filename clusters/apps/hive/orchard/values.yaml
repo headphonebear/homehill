@@ -73,6 +73,12 @@ forgejo:
     # WHY: /data holds the bare repos, LFS objects, avatars and the level queue.
     # This is the irreplaceable half of the install — Postgres only knows *about*
     # the repos. RWO → hence selfHeal:false on the Application.
+    labels:
+      recurring-job.longhorn.io/source: enabled
+      recurring-job-group.longhorn.io/ice-cellar: enabled
+    # WHY: this PVC joins the Ice Cellar 🧊 (2026-12-02) — Longhorn backs it up
+    # to S3 daily + weekly. The Hive lives here; the clones on barn are not a
+    # backup of Forgejo. See storage/orchard/templates/recurringjobs.yaml.
 
   # ── We bring our own ingress (Traefik IngressRoute) ────────────────────────
   ingress:

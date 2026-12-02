@@ -1,0 +1,72 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ Longhorn RecurringJobs — Ice Cellar 🧊 for Orchard volumes (2026-12-02)    ║
+# ║ Backs up the SMALL, IRREPLACEABLE volumes to S3 (homehill-backups).       ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+#
+# HOW A VOLUME JOINS: its PVC carries two labels:
+#   recurring-job.longhorn.io/source: enabled          # "take jobs from the PVC"
+#   recurring-job-group.longhorn.io/ice-cellar: enabled
+# Longhorn copies them onto the Volume. A volume WITHOUT labels stays in the
+# implicit "default" group, which has NO job here — so nothing is backed up
+# by accident (WHY: Prometheus + VictoriaMetrics are ~127 GB of replaceable
+# history, and the CNPG database volumes are already backed up by CNPG).
+#
+# WHO IS IN (as of 2026-12-02, ~2 GB real data in total):
+#   vaultwarden/vaultwarden-data-vaultwarden-0  attachments, Sends, JWT key   → label BY HAND ⚠️
+#   hive/hive-repositories                      Forgejo repos incl. the Hive  → hive/orchard/values.yaml
+#   qdrant/qdrant-storage-qdrant-0              claude-memory (!)             → label BY HAND ⚠️
+#   isley/isley-uploads                         grow photos                   → isley/orchard/pvc.yaml
+#   manyfold/manyfold-libraries                 3D models                     → manyfold/orchard/pvc.yaml
+#   monitoring/monitoring-grafana               dashboards, users             → monitoring/orchard/values.yaml
+# NOT in: memos-data (thumbnail cache), prometheus, victoriametrics, *-db-1.
+#
+# WHY two by hand: their charts give no way to set PVC labels from Git.
+#   qdrant: PVC comes from a StatefulSet volumeClaimTemplate (immutable).
+#   vaultwarden: chart renders the PVC with a fixed label set.
+# A label set by hand survives ArgoCD syncs (Argo only manages fields it set).
+# If one of these PVCs is ever recreated, set the labels again:
+#   kubectl -n qdrant label pvc qdrant-storage-qdrant-0 \
+#     recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/ice-cellar=enabled
+#   kubectl -n vaultwarden label pvc vaultwarden-data-vaultwarden-0 \
+#     recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/ice-cellar=enabled
+#
+# CHECK: kubectl -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/ice-cellar=enabled
+#        kubectl -n longhorn-system get backups.longhorn.io
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: ice-cellar-daily
+  namespace: longhorn-system
+spec:
+  task: backup
+  cron: "30 3 * * *"
+  # WHY 03:30: Orchard runs 24/7 (unlike barn), so a fixed night time works.
+  # Cluster clock is UTC → 04:30 local in winter. CNPG backups run 03:00/03:15
+  # UTC; 03:30 keeps the two from uploading at the same moment.
+  retain: 14
+  # WHY 14: two weeks of daily states, same as the Claude backups on barn.
+  concurrency: 2
+  # WHY 2: six small volumes, no hurry; gentle on the 3 nodes and the uplink.
+  groups:
+    - ice-cellar
+  labels:
+    homehill.de/backup: ice-cellar-daily
+---
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: ice-cellar-weekly
+  namespace: longhorn-system
+spec:
+  task: backup
+  cron: "0 4 * * 0"
+  # WHY Sunday 04:00 UTC: after the daily run, so the two don't collide.
+  retain: 8
+  # WHY 8: two months of weekly states. Longhorn backups are incremental and
+  # deduplicated (2 MiB blocks), so extra states cost little.
+  concurrency: 2
+  groups:
+    - ice-cellar
+  labels:
+    homehill.de/backup: ice-cellar-weekly
