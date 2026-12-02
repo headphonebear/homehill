@@ -22,9 +22,14 @@ database:
 
 # ── S3 backup target (Hetzner Object Storage) — read by templates/database.yaml ─
 backup:
-  destinationPath: s3://bearbackups/orchard/netbox
-  # WHY: shared bucket, per-app prefix (memos/vaultwarden precedent).
-  endpointURL: https://hel1.your-objectstorage.com
+  destinationPath: s3://homehill-backups/orchard/netbox
+  # WHY this bucket: Homehill's backups live in Homehill's Hetzner project —
+  # `homehill-backups` in Nürnberg (nbg1), one bucket with a prefix per source
+  # (see storage/orchard/values.yaml → defaultBackupStore). NOT `bearbackups`:
+  # that one sits in the Farhills project (hel1) and is being retired; the
+  # Orchard backup key can't even write there. (First rollout 2026-12-03 used
+  # bearbackups by mistake → "Forbidden", ContinuousArchiving=False.)
+  endpointURL: https://nbg1.your-objectstorage.com
   retention: "30d"
   # WHY 30d: PITR window for "oops, that import was wrong" — a month to notice.
   # (The 2-year history of WHO changed WHAT lives inside NetBox: changelog.)
@@ -162,10 +167,14 @@ netbox:
       cpu: 100m
       memory: 512Mi
     limits:
-      memory: 1Gi
-    # WHY: the chart's "medium" preset is sized for real data centres. NetBox
-    # (Django + granian) idles around 300–500 MB. No CPU limit (startup
-    # migrations + static collection are bursty).
+      memory: 2Gi
+    # WHY: the chart's "medium" preset is sized for real data centres; NetBox
+    # (Django + granian) idles at ~250 MB here. BUT the limit has to cover
+    # MIGRATIONS, which run inside this container on every start after an
+    # upgrade: the first install peaked at >1 GiB and got OOMKilled at the old
+    # 1Gi limit mid-migration (2026-12-03, vpn.0007). 2Gi = headroom for big
+    # upgrades. The request stays low, so the scheduler doesn't reserve it.
+    # No CPU limit (migrations + static collection are bursty).
 
   worker:
     enabled: true

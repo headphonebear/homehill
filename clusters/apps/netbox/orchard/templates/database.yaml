@@ -1,7 +1,7 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ NetBox PostgreSQL — CloudNativePG Cluster + ScheduledBackup                ║
 # ║ Single-instance PG with continuous WAL archiving + nightly base backups to  ║
-# ║ Hetzner Object Storage (bucket `bearbackups`, prefix orchard/netbox).        ║
+# ║ Hetzner Object Storage (bucket `homehill-backups` @ nbg1, orchard/netbox).   ║
 # ║                                                                            ║
 # ║ FRESH INSTALL: the Cluster comes up EMPTY (bootstrap.initdb); NetBox runs    ║
 # ║ its own Django migrations on first start. No cutover dance.                 ║
