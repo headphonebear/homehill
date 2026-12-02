@@ -10,6 +10,29 @@ and this project uses date-based versioning (YYYY.MM.DD).
 - K3s 1.36 (after ArgoCD 3.5) on Orchard
 - "How old is it?" monitoring across all hosts + Orchard
 - Ansible for the standalone hosts
+- Alert when a backup gets too old (barn rooms, Longhorn, outline-mirror)
+- granary → Storage Box via rsync (by hand, resumable), together with mk3
+- Move CNPG backups from `bearbackups` (Farhills) to `homehill-backups`, then retire the Farhills bucket
+- Stage 2 of outline-mirror: a ready-to-start Outline on Orchard (needs a Homehill Authentik)
+
+---
+
+## [2026-12-02] "The Cellar Gets a Bucket" 🧊🪣
+One evening, three gaps closed: the last room on barn, Longhorn, and Outline.
+
+### Added
+- **barn:** the photo run of `stefan` went through (68 GiB in 6:38 h, throttled), all 8 rooms are in the cellar, and the `ice-cellar-zimmer@` timers are **enabled** (daily 20:00)
+- **S3 bucket `homehill-backups`** (Hetzner, project `homehill`, Nürnberg). Nürnberg ≠ Falkenstein (Storage Box) → two sites for what matters most
+- **Longhorn backup target** `s3://homehill-backups@nbg1/orchard/longhorn` + RecurringJobs `ice-cellar-daily` (03:30 UTC, 14) and `ice-cellar-weekly` (Sun 04:00 UTC, 8) for the PVC label group `ice-cellar`: vaultwarden-data, hive-repositories, qdrant (claude-memory), isley-uploads, manyfold-libraries, grafana. qdrant + vaultwarden are labelled **by hand** (their charts can't set PVC labels). PR #104
+- **`outline-mirror`**: Orchard pulls Outline + Authentik dumps from webdump every night (01:30 UTC) via an SSH key that can only run `homehill-dump` (forced command, no shell, no forwarding), syncs the attachments from `bearnotes`, keeps 14 nights on an Ice-Cellar PVC, and **restores the Outline dump into a local Postgres every night** = a restore test with every backup. First run: 90 documents. PR #105
+
+### Fixed
+- **tzdata on apple, lemon, plum**: Alpine shipped only `/etc/zoneinfo/UTC`, so the k3s API server rejected every CronJob `timeZone:` except plain `UTC` (open since 2026-10-19). `Europe/Berlin` works now, no restart needed
+
+### Lessons
+- zsh `read -p` means "read from coprocess": the first sealing attempt produced a SealedSecret with **empty** keys and kept going. Commands for Stefan's terminal must be zsh-proof, and should refuse empty input
+- Hetzner showed the new S3 access key truncated (14 instead of 20 chars). The sealed lengths gave it away (ciphertext = plaintext + 530 bytes); key revoked and recreated
+- webdump faces the internet and was compromised once → it holds **no** backup credentials. Orchard pulls instead
 
 ---
 
