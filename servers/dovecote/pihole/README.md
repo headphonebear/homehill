@@ -36,8 +36,12 @@ hash and certs).
 
 ## Gotchas worth knowing
 
-- **Image is digest-pinned**, not `:latest` — bump deliberately (see the compose
-  header comment for the current tag/version).
+- **Image is pinned as `tag@digest`**, not `:latest` — the tag in the compose file
+  is the running version; Renovate proposes bumps (label `host-deploy`), which
+  still have to be deployed by hand (see Deploy). Before a bump, take a full copy
+  of `etc-pihole` as root inside the container, since most files there are not
+  readable for `coder`:
+  `ssh dovecote 'cd ~/pihole && umask 077 && docker exec pihole tar czf - -C /etc pihole > etc-pihole-backup-$(date +%F).tar.gz'`
 - **No `FTLCONF_webserver_api_password` env** on purpose: an enforced env var
   overrides any UI-set password on every restart. Set the password IN Pi-hole
   (`Settings` or `pihole setpassword`); it persists in `pihole.toml`.

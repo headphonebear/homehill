@@ -7,11 +7,11 @@
 services:
   pihole:
     container_name: pihole
-    # WHY Digest-Pin statt :latest: immutable & nachvollziehbar (kein Jagen eines
-    # beweglichen Tags). Aktuell: docker-Tag 2026.07.2 / Core v6.4.3 (2026-07-07).
-    # Historie: startete auf 2025.11.0 / v6.2.2 (Teleporter-Backup-Stand),
-    # am 2026-07-16 nach abgeschlossenem Umzug bewusst gebumpt.
-    image: pihole/pihole@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+    # WHY Tag + Digest statt :latest: Der Digest macht das Image unveränderlich
+    # (kein Jagen eines beweglichen Tags), das Tag davor hält die Version lesbar,
+    # und Renovate schlägt damit neue Pi-hole-Versionen vor statt nackter Digests.
+    # Die Version steht bewusst nur im Tag, nicht in diesem Kommentar (veraltet sonst).
+    image: pihole/pihole:2026.11.0@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
     restart: unless-stopped
     # WHY host-Networking: dovecote hat Port 53 frei und KEINEN lokalen
     # Resolver (anders als barn mit systemd-resolved). Host-Mode ist hier das
