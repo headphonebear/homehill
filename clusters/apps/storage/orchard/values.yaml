@@ -123,6 +123,15 @@ longhorn:
     # 3 = gentle for a 3-node homelab (bounded concurrency, no I/O storm).
     # See memory: longhorn-1110-imleak-fix.
 
+    allowRecurringJobWhileVolumeDetached: "true"
+    # WHY: Recurring backup jobs skip DETACHED volumes by default. That silently
+    # left outline-mirror-dumps — THE Outline backup — out of the first Ice Cellar
+    # night (2026-12-03): it is only attached while its CronJob runs (01:30 UTC),
+    # so at 03:30 UTC Longhorn saw it detached and backed up nothing. With this
+    # on, Longhorn attaches such a volume itself just for the snapshot + backup
+    # and detaches it again. Only matters for volumes in a recurring-job group
+    # that sit detached; all other ice-cellar members are permanently attached.
+
   # ╔──────────────────────────────────────────────────────────────────────────╗
   # ║ Backup Target (Ice Cellar 🧊) — added 2026-12-02                         ║
   # ╚──────────────────────────────────────────────────────────────────────────╝
