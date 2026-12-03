@@ -41,9 +41,16 @@ vaultwarden:
   # data lives in CNPG (HA-able there) + a Longhorn PVC for /data.
 
   image:
-    tag: "1.36.0-alpine"
+    registry: docker.io
+    repository: vaultwarden/server
+    tag: "1.37.5-alpine"
     # WHY: pin explicitly — no chasing :latest, and the running version is
     # readable right here instead of hidden behind the chart's default tag.
+    # WHY registry + repository spelled out (same as the chart defaults):
+    # Renovate's helm-values manager only recognises an image when repository
+    # AND tag sit together. With the tag alone it was invisible, so the server
+    # silently stayed on 1.36.0 from May while 1.37.x shipped security fixes
+    # (found 2026-12-03). Now Renovate proposes server bumps like any other.
 
   domain: "https://vault.homehill.de"
   # WHY: Vaultwarden MUST know its public URL or WebAuthn/attachments/2FA break.
