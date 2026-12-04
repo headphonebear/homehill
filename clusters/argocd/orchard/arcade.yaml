@@ -1,0 +1,46 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🎮  Arcade Proxy Application — HTTPS front door for the Arcade on barn     ║
+# ║ The Arcade test games are static files served from barn, out of the        ║
+# ║ cluster. This app only wires Orchard's Traefik to reverse-proxy            ║
+# ║ https://arcade.homehill.de → barn:8765 using the wildcard cert.            ║
+# ║ See clusters/apps/arcade/orchard for the why (Gamepad API needs HTTPS).    ║
+# ║                                                                            ║
+# ║ ⚠️ DNS prerequisite: the Pi-hole A-record `arcade.homehill.de` must point   ║
+# ║    at 192.168.1.50 (Traefik/apple), NOT barn (.165) — otherwise the        ║
+# ║    request never reaches the proxy and skips TLS entirely.                 ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: arcade
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/headphonebear/homehill.git
+    targetRevision: main
+    path: clusters/apps/arcade/orchard
+
+    helm:
+      releaseName: arcade
+      valueFiles:
+        - values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: arcade
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      # WHY selfHeal:true — pure stateless routing glue (an ExternalName Service
+      # + two IngressRoutes), no PVC. Same class as pihole/music/bloom.
+
+    syncOptions:
+      - CreateNamespace=true

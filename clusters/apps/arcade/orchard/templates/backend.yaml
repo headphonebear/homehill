@@ -1,0 +1,26 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ Backend: an ExternalName Service pointing at the OUT-OF-CLUSTER web server ║
+# ║ on barn (192.168.1.165:8765).                                              ║
+# ║                                                                            ║
+# ║ WHY ExternalName and NOT a Service + Endpoints/EndpointSlice: ArgoCD's     ║
+# ║ default resource.exclusions ignore both, so the Service would stay empty → ║
+# ║ Traefik 503. Same fix as pihole + music + bloom; see bloom's backend.yaml. ║
+# ║                                                                            ║
+# ║ REQUIRES: `providers.kubernetesCRD.allowExternalNameServices: true` in the ║
+# ║ traefik values (already set for pihole).                                   ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: Service
+metadata:
+  name: arcade-external
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: arcade-proxy
+spec:
+  type: ExternalName
+  # A literal IP: Traefik targets it directly, no cluster-DNS lookup needed.
+  externalName: {{ .Values.arcadeProxy.backendIP | quote }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: {{ .Values.arcadeProxy.backendPort }}

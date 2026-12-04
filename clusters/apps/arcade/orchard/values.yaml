@@ -1,0 +1,19 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ Values — Arcade HTTPS proxy                                                ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+arcadeProxy:
+  # MUST be a FLAT subdomain under homehill.de — multi-level breaks the Hetzner
+  # DNS-01 challenge that mints the wildcard cert. `arcade.homehill.de` is flat. ✓
+  # WHY "arcade": the Arcade is the annex of coder's Shed where the games are
+  # built and played (named 2026-12-04). Short, and quick to type with the Xbox
+  # on-screen keyboard.
+  host: arcade.homehill.de
+
+  # Where the games are served: barn, out-of-cluster on the LAN. During the test
+  # phase that is a simple static web server started by hand from the Shed, so
+  # the route answers 502 whenever it isn't running — that is expected.
+  #
+  # ⚠️ barn gets its IP via DHCP — this literal only holds as long as the
+  # router reservation for barn does. If barn ever moves, update it here.
+  backendIP: "192.168.1.165"
+  backendPort: 8765
