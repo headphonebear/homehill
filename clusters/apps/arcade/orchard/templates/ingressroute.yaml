@@ -1,0 +1,53 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ IngressRoutes for https://arcade.homehill.de                               ║
+# ║ Same shape as pihole/music/bloom: an http route that redirects to https,   ║
+# ║ and an https route that terminates TLS (wildcard via the `default`         ║
+# ║ TLSStore) and proxies to the arcade-external Service → barn:8765.          ║
+# ║                                                                            ║
+# ║ NOTE (headers): the plain `security-headers` middleware is fine here — it  ║
+# ║ sets no Permissions-Policy, so it does not block the Gamepad API. If a     ║
+# ║ Permissions-Policy is ever added there, it must allow `gamepad` for this   ║
+# ║ route, or the controllers silently vanish again.                           ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+---
+# HTTP → HTTPS redirect
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: arcade-http
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`{{ .Values.arcadeProxy.host }}`)
+      kind: Rule
+      middlewares:
+        - name: redirect-https
+          namespace: traefik
+      services:
+        - name: arcade-external
+          port: {{ .Values.arcadeProxy.backendPort }}
+---
+# HTTPS
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: arcade-https
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`{{ .Values.arcadeProxy.host }}`)
+      kind: Rule
+      middlewares:
+        - name: security-headers
+          namespace: traefik
+      services:
+        - name: arcade-external
+          port: {{ .Values.arcadeProxy.backendPort }}
+  tls:
+    # The `default` TLSStore in `traefik` serves homehill-wildcard-tls
+    # cluster-wide; naming it explicitly is belt-and-braces.
+    secretName: homehill-wildcard-tls

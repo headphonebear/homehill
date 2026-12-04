@@ -1,0 +1,24 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🎮  Arcade Proxy — Umbrella Chart for Orchard                               ║
+# ║ The Arcade is the Bears' own browser games (1–2 local players, played on   ║
+# ║ the Xbox in Edge with controllers). While the games are still being built, ║
+# ║ they are plain static files served from barn (~coder/the_shed/arcade) on   ║
+# ║ HTTP 192.168.1.165:8765.                                                   ║
+# ║                                                                            ║
+# ║ This chart is *only* the HTTPS front door: Orchard's Traefik serves        ║
+# ║ https://arcade.homehill.de with the wildcard cert and reverse-proxies to   ║
+# ║ barn:8765. Fourth twin of pihole + music + bloom — same recipe.            ║
+# ║                                                                            ║
+# ║ WHY HTTPS at all: browsers only expose some APIs in a "secure context".    ║
+# ║ Over plain HTTP the Xbox Edge showed no gamepads (2026-12-01) — the        ║
+# ║ controller only arrived as keyboard events. Testing the Gamepad API over   ║
+# ║ HTTPS is the reason this route exists.                                     ║
+# ║                                                                            ║
+# ║ TEMPORARY: once a game is ready, the Arcade moves into the cluster for     ║
+# ║ real (its own image/Deployment) and replaces this proxy.                   ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v2
+name: arcade-proxy-orchard
+description: HTTPS front door for the Arcade test games on barn (Traefik reverse proxy)
+type: application
+version: 1.0.0
