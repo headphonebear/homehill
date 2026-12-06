@@ -1,0 +1,41 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — Kustomization                                                  ║
+# ║ Ergo (IRC) for Homehill at cantina.homehill.de — the place where the Bären  ║
+# ║ and their Claudes meet. The Hive stays the radio; this is the bar.          ║
+# ║                                                                            ║
+# ║ WHY Kustomize, not a Helm umbrella: Ergo ships no chart, every manifest is  ║
+# ║ ours (same reasoning as isley/manyfold).                                    ║
+# ║                                                                            ║
+# ║ Built in steps (decisions Stefan + coder, 2026-12-05/06):                   ║
+# ║   2 ✅ Ergo + Postgres history + PVC, cluster-internal only   ← this        ║
+# ║   3    The Lounge (web client) + IngressRoute cantina.homehill.de          ║
+# ║   4    accounts (no self-registration), opers, bots (+B)                   ║
+# ║   5    Traefik entrypoint 6697 (TLS) for IRC clients from the LAN          ║
+# ║ Image: homehill/ergo in the Hive (our fork, branch `cantina`).              ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: cantina
+
+resources:
+  # ── Namespace first ────────────────────────────────────────────────────────
+  - namespace.yaml
+  # ── Secrets (sealed, resealed from existing ones 2026-12-06) ───────────────
+  - registry-sealedsecret.yaml
+  - s3-backup-sealedsecret.yaml
+  # ── Data layer ─────────────────────────────────────────────────────────────
+  - database.yaml
+  - pvc.yaml
+  # ── Workload ───────────────────────────────────────────────────────────────
+  - deployment.yaml
+  - service.yaml
+
+configMapGenerator:
+  - name: cantina-ergo-config
+    files:
+      - ircd.yaml
+      - cantina.motd
+    # WHY a generator (not a hand-written ConfigMap): the 1200-line ircd.yaml
+    # stays a real YAML file you can diff against upstream's default.yaml, and
+    # the content hash in the name rolls the pod on every change.

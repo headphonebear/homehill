@@ -1,0 +1,21 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — Service (cluster-internal only)                                ║
+# ║ ClusterIP on purpose: plaintext IRC never leaves the cluster. The Lounge    ║
+# ║ (step 3) connects here; outside clients come in over TLS through Traefik's  ║
+# ║ 6697 entrypoint (step 5), which forwards to this same port.                 ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: Service
+metadata:
+  name: cantina-ergo
+  namespace: cantina
+  labels:
+    app: cantina
+spec:
+  type: ClusterIP
+  selector:
+    app: cantina
+  ports:
+    - name: irc
+      port: 6667
+      targetPort: irc

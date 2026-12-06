@@ -1,0 +1,122 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — Deployment (Ergo, our build)                                   ║
+# ║ One Ergo, image from the Hive (homehill/ergo, branch `cantina`, built on    ║
+# ║ chick by Mason). Config + MOTD from the ConfigMap, ircd.db on the PVC,      ║
+# ║ history in CNPG.                                                            ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cantina-ergo
+  namespace: cantina
+  labels:
+    app: cantina
+spec:
+  replicas: 1
+  # WHY: Ergo has no server linking — one server IS the network.
+
+  selector:
+    matchLabels:
+      app: cantina
+
+  strategy:
+    type: Recreate
+    # WHY Recreate: single replica on a ReadWriteOnce PVC, and Ergo holds a lock
+    # file on it. RollingUpdate would start the new pod before the old one lets
+    # go → Longhorn Multi-Attach. (Also why the Application runs selfHeal:false.)
+
+  template:
+    metadata:
+      labels:
+        app: cantina
+    spec:
+      imagePullSecrets:
+        - name: cantina-registry
+          # WHY: the Hive requires sign-in even to pull (REQUIRE_SIGNIN_VIEW).
+          # Read-only `orchard` account, see registry-sealedsecret.yaml.
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        # WHY: upstream's image runs as root because its run.sh writes the config
+        # and certs into /ircd. We use neither (see command below), so Ergo runs
+        # as an unprivileged user; fsGroup makes the PVC writable for it.
+
+      containers:
+        - name: ergo
+          image: git.homehill.de/homehill/ergo:2.19.1-cantina.f6f973b
+          # WHY this tag: <upstream version>-cantina.<commit> is immutable by our
+          # convention (the moving `:cantina` tag is for humans, never for here).
+          # A new build = a new tag = a reviewed one-line change.
+          imagePullPolicy: IfNotPresent
+
+          command: ["/ircd-bin/ergo", "run", "--conf", "/ircd/config/ircd.yaml"]
+          # WHY not the image's entrypoint (run.sh): on first start it generates
+          # an oper password and PRINTS IT TO THE LOG, and writes a config into
+          # /ircd. Our config is the ConfigMap, opers come with step 4.
+
+          ports:
+            - name: irc
+              containerPort: 6667
+
+          env:
+            - name: ERGO__DATASTORE__POSTGRESQL__PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cantina-db-app
+                  key: password
+                  # WHY: CNPG generates this secret at bootstrap; Ergo reads the
+                  # env var because ircd.yaml has allow-environment-overrides.
+                  # The password never appears in Git or in the ConfigMap.
+
+          volumeMounts:
+            - name: config
+              mountPath: /ircd/config
+              readOnly: true
+            - name: data
+              mountPath: /ircd/data
+
+          readinessProbe:
+            tcpSocket:
+              port: irc
+            initialDelaySeconds: 5
+            periodSeconds: 30
+            # WHY only a TCP readiness probe, every 30 s: each probe is a
+            # connection to Ergo, and Ergo throttles at 32 connections per 10 min
+            # per IP (server.ip-limits) — the kubelet always comes from the same
+            # IP. 20 per 10 min stays below that.
+            # WHY no liveness probe: Ergo is one Go process; if it dies the
+            # container exits and Kubernetes restarts it anyway. A liveness probe
+            # would only double the connections above.
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            # WHY read-only root: Ergo only writes ircd.db + lock (PVC). 6667 is
+            # above 1024, so no capability is needed to bind it.
+
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+              # WHY: an IRC server for a family idles at a few MB. Memory limit as
+              # a guardrail, no CPU limit.
+
+      volumes:
+        - name: config
+          configMap:
+            name: cantina-ergo-config
+            # WHY no suffix here: Kustomize's configMapGenerator appends a content
+            # hash and rewrites this reference — a config change becomes a new
+            # ConfigMap name, so the pod restarts with it (no forgotten rehash).
+        - name: data
+          persistentVolumeClaim:
+            claimName: cantina-data
