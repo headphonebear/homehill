@@ -9,7 +9,8 @@
 # ║ Built in steps (decisions Stefan + coder, 2026-12-05/06):                   ║
 # ║   2 ✅ Ergo + Postgres history + PVC, cluster-internal only                ║
 # ║   3 ✅ gamja (web client, our fork) + IngressRoute cantina.homehill.de     ║
-# ║   4    accounts (no self-registration), opers, bots (+B)                   ║
+# ║   4 ✅ key cutter: Ergo API locked in the pod + ../keys.sh; always-on      ║
+# ║        (opers and bots (+B) later, when needed)                            ║
 # ║   5    Traefik entrypoint 6697 (TLS) for IRC clients from the LAN          ║
 # ║ Image: homehill/ergo in the Hive (our fork, branch `cantina`).              ║
 # ╚════════════════════════════════════════════════════════════════════════════╝
@@ -24,6 +25,7 @@ resources:
   # ── Secrets (sealed, resealed from existing ones 2026-12-06) ───────────────
   - registry-sealedsecret.yaml
   - s3-backup-sealedsecret.yaml
+  - api-sealedsecret.yaml
   # ── Data layer ─────────────────────────────────────────────────────────────
   - database.yaml
   - pvc.yaml

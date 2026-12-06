@@ -74,6 +74,13 @@ spec:
                   # WHY: CNPG generates this secret at bootstrap; Ergo reads the
                   # env var because ircd.yaml has allow-environment-overrides.
                   # The password never appears in Git or in the ConfigMap.
+            - name: ERGO__API__BEARER_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: cantina-ergo-api
+                  key: BEARER_TOKENS
+                  # WHY: the key cutter's token 🗝️ (api-sealedsecret.yaml) —
+                  # a JSON list, which is what Ergo's env overrides expect.
 
           volumeMounts:
             - name: config

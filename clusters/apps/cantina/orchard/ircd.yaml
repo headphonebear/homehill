@@ -612,10 +612,15 @@ accounts:
         # whether to allow clients that remain on the server even
         # when they have no active connections. The possible values are:
         # "disabled", "opt-in", "opt-out", or "mandatory".
-        always-on: "opt-in"
+        always-on: "opt-out"
+        # cantina: everyone stays at the bar when the browser closes (marked
+        # away, gets messages, sees what was missed) — you can opt out with
+        # /msg NickServ SET ALWAYS-ON false. A Cantina where you see who
+        # belongs to the house (Stefan, 2026-12-06).
 
         # whether to mark always-on clients away when they have no active connections:
-        auto-away: "opt-in"
+        auto-away: "opt-out"
+        # cantina: goes with always-on — no open window means "away"
 
         # QUIT always-on clients from the server if they go this long without connecting
         # (use 0 or omit for no expiration):
@@ -1223,7 +1228,12 @@ webpush:
 # need for it.
 api:
     # is the API enabled at all?
-    enabled: false
+    enabled: true
+    # cantina: the key cutter 🗝️ — accounts are created here (saregister,
+    # ns/passwd), since nobody can register themselves. Locked into the pod:
+    # the listener below stays on 127.0.0.1, there is no Service port and no
+    # route, so the only way in is `kubectl exec` (= Orchard admins). See
+    # ../keys.sh.
     # listen address:
     listener: "127.0.0.1:8089"
     # serve over TLS (strongly recommended if the listener is public):
@@ -1234,5 +1244,7 @@ api:
     # these must be strong, unique, high-entropy printable ASCII strings.
     # to generate a new token, use `ergo gentoken` or:
     # python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-    bearer-tokens:
-        - "example"
+    bearer-tokens: []
+    # cantina: the token comes from the SealedSecret cantina-ergo-api as
+    # ERGO__API__BEARER_TOKENS (deployment.yaml). It was generated and sealed
+    # in one pipe and is known to nobody — keys.sh reads it inside the pod.
