@@ -1,0 +1,11 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — Namespace                                                      ║
+# ║ Declared as part of the app (not via CreateNamespace) so it is GitOps-      ║
+# ║ managed like everything else — same as isley/manyfold.                      ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cantina
+  labels:
+    app: cantina

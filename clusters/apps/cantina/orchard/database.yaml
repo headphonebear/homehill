@@ -1,0 +1,90 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina PostgreSQL — CloudNativePG Cluster + ScheduledBackup             ║
+# ║ Ergo's PERSISTENT HISTORY: every message of registered channels and DMs,    ║
+# ║ kept without expiry (ircd.yaml: expire-time 0). This is the Cantina's       ║
+# ║ memory, so it gets the full treatment: WAL archiving + nightly base backup  ║
+# ║ to `homehill-backups` @ nbg1, like NetBox.                                  ║
+# ║                                                                            ║
+# ║ FRESH INSTALL: empty database; Ergo creates its tables (history, sequence,  ║
+# ║ conversations, correspondents, account_messages, forget, metadata) on first ║
+# ║ connect — verified 2026-12-06 against a throwaway Postgres.                 ║
+# ║                                                                            ║
+# ║ "Summarize, then delete" (Stefan, 2026-12-05) is done by hand against these ║
+# ║ tables — Ergo has no channel purge command.                                 ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: cantina-db
+  namespace: cantina
+spec:
+  instances: 1
+  # WHY: one instance, like every app here. Durability = Longhorn replication
+  # + the S3 backups below.
+
+  # ── NODE MAINTENANCE TOGGLE ─────────────────────────────────────────────────
+  # WHY: with instances:1, CNPG's PDB blocks `kubectl drain`. Set inProgress:true
+  # before a maintenance run, back to false after (see isley/database.yaml).
+  nodeMaintenanceWindow:
+    inProgress: false
+    reusePVC: true
+
+  smartShutdownTimeout: 30
+  # WHY: Ergo keeps a pool of up to 4 connections open; with the default 180 s
+  # a DB restart would hang ~3 min waiting for them (lesson of 2026-11-12).
+
+  storage:
+    size: 5Gi
+    storageClass: longhorn
+    # WHY 5Gi: chat is text — even years of a family's talk stay in the hundreds
+    # of MB. Expandable online.
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+    # WHY: same as the other small apps; no CPU limit (don't throttle checkpoints).
+
+  bootstrap:
+    initdb:
+      database: ergo
+      owner: ergo
+      # WHY: matches ircd.yaml (user `ergo`, history-database `ergo`). CNPG puts
+      # the generated password into secret `cantina-db-app` (key `password`),
+      # which the Deployment hands to Ergo as an env override.
+
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: s3://homehill-backups/orchard/cantina
+      endpointURL: https://nbg1.your-objectstorage.com
+      # WHY this bucket: Homehill's backups go to `homehill-backups` (nbg1), one
+      # prefix per source — NOT `bearbackups` (Farhills, being retired; the
+      # Orchard key gets "Forbidden" there, see netbox/orchard/values.yaml).
+      s3Credentials:
+        accessKeyId:
+          name: cantina-db-s3-backup
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: cantina-db-s3-backup
+          key: ACCESS_SECRET_KEY
+        # WHY: SealedSecret s3-backup-sealedsecret.yaml in this namespace.
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: cantina-db-daily
+  namespace: cantina
+spec:
+  schedule: "0 30 3 * * *"
+  # WHY 03:30: 6-field CNPG cron. 03:00 and 03:15 are taken by the other CNPG
+  # apps — a slot of its own keeps the nightly uploads apart.
+  backupOwnerReference: self
+  cluster:
+    name: cantina-db

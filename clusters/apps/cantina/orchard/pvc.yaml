@@ -1,0 +1,29 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — data PVC (/ircd/data)                                          ║
+# ║ Ergo's own database `ircd.db` (accounts, channel registrations, nick         ║
+# ║ reservations) plus its lock file. The chat HISTORY is not here — that lives  ║
+# ║ in Postgres (database.yaml). Ergo creates ircd.db on first start itself      ║
+# ║ ("database does not exist, creating it" — tested 2026-12-06), so no init     ║
+# ║ container.                                                                  ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cantina-data
+  namespace: cantina
+  labels:
+    app: cantina
+    # WHY these two labels: who has which key lives in ircd.db — losing it means
+    # handing out every key again. Joins the Ice Cellar 🧊 (Longhorn → S3 daily
+    # + weekly, see storage/orchard/templates/recurringjobs.yaml).
+    recurring-job.longhorn.io/source: enabled
+    recurring-job-group.longhorn.io/ice-cellar: enabled
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
+      # WHY 1Gi: ircd.db is a small key-value file (kilobytes for a family of
+      # accounts). Longhorn's smallest sensible size; expandable online.

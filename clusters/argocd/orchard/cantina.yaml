@@ -1,0 +1,35 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸 Cantina — ArgoCD Application                                             ║
+# ║ Ergo IRC for Homehill (cantina.homehill.de). Kustomize app like isley and   ║
+# ║ manyfold — no `helm:` block, ArgoCD finds the kustomization.yaml itself.    ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cantina
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: .
+    # WHY: ArgoCD only regenerates when something under THIS path changes.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+    # WHY: cascading delete — removing the app cleans up its resources.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/headphonebear/homehill.git
+    targetRevision: main
+    path: clusters/apps/cantina/orchard
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cantina
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: false
+      # WHY selfHeal:false: RWO Longhorn volumes (ircd.db + CNPG). Healing drift
+      # can start a second pod before the first lets go of its volume →
+      # Multi-Attach. Sync by hand when in doubt (`argocd app sync cantina`).
+    syncOptions:
+      - CreateNamespace=false
+      # WHY false: namespace.yaml declares it.
