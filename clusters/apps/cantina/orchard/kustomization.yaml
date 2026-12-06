@@ -21,7 +21,7 @@ namespace: cantina
 resources:
   # ── Namespace first ────────────────────────────────────────────────────────
   - namespace.yaml
-  # ── Secrets (sealed) ───────────────────────────────────────────────────────
+  # ── Secrets (sealed, resealed from existing ones 2026-12-06) ───────────────
   - registry-sealedsecret.yaml
   - s3-backup-sealedsecret.yaml
   # ── Data layer ─────────────────────────────────────────────────────────────
