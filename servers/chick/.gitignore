@@ -3,3 +3,7 @@
 # passwords / host binds) stays local. Pattern has no slash, so it matches
 # .env at any depth below servers/chick/ (postgres/, valkey/, …).
 .env
+
+# forgejo-runner: runner state, actions cache and the runner's secret token
+# (data/runner-token) — local to chick, never committed.
+forgejo-runner/data/

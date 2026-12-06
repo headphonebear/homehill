@@ -1,0 +1,69 @@
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  chick — Forgejo Runner config (runner v13.3)                              ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+#
+# Only the keys we deliberately set. Everything else is the runner's default —
+# see the full annotated reference with:
+#   docker run --rm data.forgejo.org/forgejo/runner:13.3.0 forgejo-runner generate-config
+#
+# No secrets in here: the token is read from a local file (server.connections
+# below), so this file can live in the public repo and be mounted read-only.
+
+log:
+  level: info
+  job_level: info
+
+runner:
+  # WHY 1: a 4-core N150, and the Forgejo docs warn that with capacity > 1 the
+  # job containers inside DinD can see each other. One job at a time is plenty.
+  capacity: 1
+  # WHY 1h (default 3h): our jobs are builds of one Go binary, minutes long.
+  # A job still running after an hour is stuck, not busy.
+  timeout: 1h
+  # WHY 10s (default 2s): how often the runner asks the Hive for work. A job
+  # that starts 10 s later costs nothing; 40 000 polls a day into the Hive's
+  # access log do.
+  fetch_interval: 10s
+  envs:
+    # Jobs that build images talk to the same dind daemon that runs them —
+    # reachable on loopback because of `container.network: host` below.
+    DOCKER_HOST: tcp://127.0.0.1:2375
+  # What `runs-on:` in a workflow may ask for. Images are pinned by digest
+  # (Forgejo: "container images, once downloaded, are never updated"), so an
+  # update is a visible commit — Renovate's regex manager watches this file.
+  labels:
+    # General purpose: Debian + Node, so JavaScript actions (checkout, cache, …)
+    # work out of the box.
+    - "docker:docker://node:24.23.0-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc"
+    # Image builds: Alpine with docker CLI + buildx + git, nothing else. No Node,
+    # so no JavaScript actions here — check out with plain `git clone`.
+    - "docker-cli:docker://docker:29.10.1-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25"
+
+container:
+  # WHY host: job containers join the network namespace of the dind container.
+  # That is how a build job reaches dockerd on 127.0.0.1:2375 (runner.envs) —
+  # and the dind container sits on this compose project's network, so the jobs
+  # also reach the runner's cache server and, through chick, git.homehill.de.
+  network: host
+  # Job containers themselves stay unprivileged. Building images does not need
+  # it — the daemon that builds is dind, not the job.
+  privileged: false
+  # WHY "-": do not mount any Docker socket into jobs. They get dind via
+  # DOCKER_HOST (runner.envs) instead, and never chick's own daemon.
+  docker_host: "-"
+  # WHY empty: workflows may not mount host paths or volumes into their
+  # containers. Nothing we build needs it.
+  valid_volumes: []
+
+server:
+  connections:
+    # The connection's name — shows up in the runner's log.
+    hive:
+      url: https://git.homehill.de/
+      # NOT a secret: Forgejo derives the runner's UUID from the first 16 hex
+      # characters of the 40-character shared secret and shows it in the admin
+      # UI anyway. The other 24 hex characters (96 bits) are the actual secret.
+      uuid: 64346537-6366-3538-6461-376234623862
+      # The full 40-character secret, from a local file (README, step 2).
+      # Mutually exclusive with an inline `token:` — on purpose.
+      token_url: file:/data/runner-token

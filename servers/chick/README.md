@@ -21,7 +21,7 @@ Named for a hatchling: freshly out of the egg, room to grow.
     from belfry** (the music server), read by the mk3 indexer. Copied once with
     rsync (2026-08-09); nothing keeps it in sync automatically. Mounted via
     `fstab` with `nofail`, so chick still boots if the disk is unplugged.
-- **OS**: Alpine Linux 3.23, kernel 6.18-lts, OpenRC
+- **OS**: Alpine Linux 3.23 (3.23.8 since 2026-12-06), kernel 6.18-lts, OpenRC
 - **Address**: `192.168.1.73` — `chick.homehill.de` on the LAN
 
 ## Access
@@ -90,11 +90,14 @@ barn that knows the password gets in. The tunnel keeps chick's
   |-------|-------|------|
   | [`postgres/`](postgres/docker-compose.yaml) | `postgres:16-alpine` | mk3's source of truth: albums / tracks / paths, keyed on MusicBrainz IDs |
   | [`valkey/`](valkey/docker-compose.yaml) | `valkey/valkey:8-alpine` | mk3's work-queue + MusicBrainz cache (AOF, `noeviction`) |
+  | [`forgejo-runner/`](forgejo-runner/README.md) | `forgejo/runner:13.3.0` + `docker:29.10.1-dind` | the Hive's Actions runner — builds our images in a Docker of its own (since 2026-12-06) |
 
-  Both bind to **`127.0.0.1` only** — the mk3 code runs on chick itself (Way A,
-  below). The bind address is an `.env` knob for the day tools run from barn.
-  The *why* behind each choice (Valkey over Dragonfly, `noeviction`, …) is in
-  the compose files.
+  Postgres and Valkey bind to **`127.0.0.1` only** — the mk3 code runs on chick
+  itself (Way A, below). The bind address is an `.env` knob for the day tools
+  run from barn. The *why* behind each choice (Valkey over Dragonfly,
+  `noeviction`, …) is in the compose files. The runner publishes no port at
+  all: it only dials out to the Hive, and its jobs never see chick's own
+  Docker daemon (DinD — see its README).
 - **mk3 jobs** run as one-shot containers built locally on chick (the indexer
   reads `/mnt/music` read-only and writes to Postgres) — batch jobs, not
   services.
@@ -116,8 +119,9 @@ Goal: the coolest dev server this hardware allows, driven from PyCharm on barn.
 
 ## Deploy model
 
-Applied **manually** on the host (this box does not Git-pull, and has no `git`
-yet). The repo is the source of truth: to deploy a stack, copy its folder to
+Applied **manually** on the host (this box does not Git-pull; `git` is
+installed since 2026-12-06, a clone-based deploy is a later step). The repo is
+the source of truth: to deploy a stack, copy its folder to
 `~/stacks/` on chick, create `.env` from `.env.example`, then
 `docker compose up -d`. GitOps convention as everywhere else in `servers/`.
 Real `.env` files never get committed (see [`.gitignore`](.gitignore)).

@@ -1,0 +1,91 @@
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  chick — Forgejo Runner for the Hive 🐝 (with its own Docker, DinD 🪆)      ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+#
+# The workbench of the Hive (git.homehill.de): Forgejo Actions hands out jobs,
+# this runner picks them up and runs each one in a fresh container. First
+# customer: our own build of Ergo, the IRC server behind the Cantina
+# "Zum Zollturm" 🏰 — built here, pushed to the Hive's container registry,
+# pulled by Orchard.
+#
+# Two services, one idea: the runner never touches chick's own Docker.
+#
+#   runner ──DOCKER_HOST──▶ dind (its own dockerd) ──▶ job containers
+#
+# WHY Docker-in-Docker and not chick's /var/run/docker.sock:
+#   - a job that can reach a Docker daemon can do anything that daemon can.
+#     With chick's socket that would be mk3's Postgres + Valkey next door —
+#     the Forgejo docs call the socket mount "no security isolation".
+#   - DinD gives the jobs a daemon of their own: they see their own containers
+#     and images, not chick's. What they build stays in the dind volume.
+#   - Honest limit: dind runs privileged, so a job that breaks OUT of dind is
+#     root on chick. That is a different threat (deliberate escape, not a
+#     careless `docker rm`), and it is answered by WHO may use this runner:
+#     it is registered to the org `homehill` only — our own repos, nobody else.
+#
+# WHY on chick (2026-12-06, Stefan): an idle dev box with 438 GB free and Docker
+# already running. Orchard would need a privileged pod inside the cluster next
+# to Vaultwarden and the Hive; barn is the workstation with a tight 46 GB `/`.
+#
+# Setup, registration and rotation: see README.md next to this file.
+
+services:
+  dind:
+    # Pinned to the exact release AND its digest: this daemon runs privileged,
+    # so a silent re-tag upstream must never reach it. Renovate bumps both
+    # (servers/** PRs carry the `host-deploy` label — merging does not deploy).
+    image: docker:29.10.1-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
+    container_name: chick-runner-dind
+    restart: unless-stopped
+    # WHY privileged: dockerd needs it to run containers of its own (cgroups,
+    # mounts, iptables). There is no unprivileged DinD worth the name.
+    privileged: true
+    command:
+      - dockerd
+      - -H
+      - tcp://0.0.0.0:2375
+      # WHY plain TCP without TLS: port 2375 is NOT published — it exists only
+      # on this compose project's private network (and, via `network: host` in
+      # config.yml, inside the job containers that must build images anyway).
+      # Whoever can reach it is already a job we chose to run.
+      - --tls=false
+    environment:
+      # WHY empty: the image would otherwise generate TLS certs on start and
+      # expect clients to use them — pointless with --tls=false above.
+      DOCKER_TLS_CERTDIR: ""
+    volumes:
+      # WHY a named volume: image layers and build cache survive a restart, so
+      # the second build of Ergo does not download the Go toolchain again. It is
+      # a cache, not data — `docker compose down -v` is a safe reset.
+      - dind-data:/var/lib/docker
+    healthcheck:
+      test: ["CMD", "docker", "-H", "tcp://127.0.0.1:2375", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  runner:
+    image: data.forgejo.org/forgejo/runner:13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015
+    container_name: chick-runner
+    restart: unless-stopped
+    depends_on:
+      dind:
+        # WHY healthy, not started: the runner talks to dockerd at once; a daemon
+        # that is still booting makes the first start fail.
+        condition: service_healthy
+    environment:
+      # The runner itself creates job containers on dind, never on chick.
+      DOCKER_HOST: tcp://dind:2375
+    # The image runs as uid/gid 1000 with HOME=/data. ./data must belong to
+    # 1000:1000 on the host (README, step 1) — chick has no user 1000, which is
+    # fine: nobody else on the box can read the token in there.
+    volumes:
+      # Runner state + the token file. Local only, gitignored, never committed.
+      - ./data:/data
+      # The config is plain repo content (no secrets) — read-only on purpose.
+      - ./config.yml:/etc/forgejo-runner/config.yml:ro
+    command: ["forgejo-runner", "daemon", "--config", "/etc/forgejo-runner/config.yml"]
+
+volumes:
+  dind-data:

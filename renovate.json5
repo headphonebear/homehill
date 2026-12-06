@@ -109,4 +109,21 @@
       '/^clusters/apps/(isley|emoji-tray|manyfold)/orchard/[^/]+\\.yaml$/',
     ],
   },
+
+  // ── 6. Forgejo runner job images (chick) ──────────────────────────────────
+  // WHY: the images jobs run in are runner *labels* in config.yml
+  // ("docker:docker://node:24…@sha256:…") — no default manager reads that
+  // format. They are pinned by digest because the runner never re-pulls an
+  // image it already has; without this manager they would quietly age.
+  // Rule 3b applies too (servers/**): merging does not deploy.
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: ['/^servers/chick/forgejo-runner/config\\.yml$/'],
+      matchStrings: [
+        'docker://(?<depName>[^:@\\s"]+):(?<currentValue>[^@\\s"]+)@(?<currentDigest>sha256:[a-f0-9]{64})',
+      ],
+      datasourceTemplate: 'docker',
+    },
+  ],
 }
