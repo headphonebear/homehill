@@ -115,10 +115,41 @@ Repeat steps 2 and 3 (new secret, same `--name`), then
 
 The automatic token every job gets can read and write the repository, but in
 Forgejo 15 it **cannot push packages**. Image pushes therefore log in as
-**Mason**, a Forgejo user whose only right is `write:package` — the
-counterpart of `orchard` (team `puller`, `read:package`), which pulls on the
-cluster side. Mason's token is an Actions secret of the org `homehill`, never
-part of this folder.
+**Mason**, a Forgejo user whose only right is writing packages — the mirror
+image of `orchard`, which pulls on the cluster side:
+
+| | pushes (chick) | pulls (Orchard) |
+|---|---|---|
+| Forgejo user | `mason` | `orchard` |
+| Team in `homehill` | `builder` — Packages: **Write**, everything else no access, no repos | `puller` — Packages: **Read**, same otherwise |
+| Token scope | `write:package` | `read:package` |
+| Lives in | org Actions secret **`MASON_TOKEN`** (+ Vaultwarden) | SealedSecret per app (+ Vaultwarden) |
+
+Set up 2026-12-06. `mason` was created with `forgejo admin user create
+--random-password` and the password was thrown away unseen — nobody logs in as
+Mason, it only ever authenticates with its token.
+
+**Issuing / rotating Mason's token** (by the Bär, from barn — the token is
+printed once, straight into his hands):
+
+```bash
+kubectl -n hive exec deploy/hive-forgejo -c forgejo -- \
+  forgejo admin user generate-access-token --username mason \
+    --token-name zollturm-build --scopes write:package --raw
+```
+
+WHY `--scopes` is not optional here: the command's default is `all`.
+
+Then **homehill → Settings → Actions → Secrets → Add secret**, name
+`MASON_TOKEN`, and the same value into Vaultwarden. Rotating = a new
+`--token-name`, update the secret, delete the old token as admin in
+**Site administration → User accounts → mason**.
+
+In a workflow:
+
+```yaml
+- run: echo "${{ secrets.MASON_TOKEN }}" | docker login git.homehill.de -u mason --password-stdin
+```
 
 ## Updates
 
