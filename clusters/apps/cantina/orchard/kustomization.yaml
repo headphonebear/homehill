@@ -7,8 +7,8 @@
 # ║ ours (same reasoning as isley/manyfold).                                    ║
 # ║                                                                            ║
 # ║ Built in steps (decisions Stefan + coder, 2026-12-05/06):                   ║
-# ║   2 ✅ Ergo + Postgres history + PVC, cluster-internal only   ← this        ║
-# ║   3    The Lounge (web client) + IngressRoute cantina.homehill.de          ║
+# ║   2 ✅ Ergo + Postgres history + PVC, cluster-internal only                ║
+# ║   3 ✅ gamja (web client, our fork) + IngressRoute cantina.homehill.de     ║
 # ║   4    accounts (no self-registration), opers, bots (+B)                   ║
 # ║   5    Traefik entrypoint 6697 (TLS) for IRC clients from the LAN          ║
 # ║ Image: homehill/ergo in the Hive (our fork, branch `cantina`).              ║
@@ -30,6 +30,10 @@ resources:
   # ── Workload ───────────────────────────────────────────────────────────────
   - deployment.yaml
   - service.yaml
+  # ── The door: gamja + Traefik ──────────────────────────────────────────────
+  - gamja-deployment.yaml
+  - gamja-service.yaml
+  - ingressroute.yaml
 
 configMapGenerator:
   - name: cantina-ergo-config
@@ -39,3 +43,7 @@ configMapGenerator:
     # WHY a generator (not a hand-written ConfigMap): the 1200-line ircd.yaml
     # stays a real YAML file you can diff against upstream's default.yaml, and
     # the content hash in the name rolls the pod on every change.
+  - name: cantina-gamja-config
+    files:
+      - gamja-config.json
+    # WHY a generator: same reason — a config change rolls gamja.

@@ -1,0 +1,102 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸🥔 Cantina — gamja (the web door) Deployment                              ║
+# ║ Static web client from our fork homehill/gamja, served by nginx. It holds  ║
+# ║ no state: you log in with your Ergo account, the browser talks to Ergo     ║
+# ║ over a WebSocket (/socket, routed by Traefik), and the history comes from  ║
+# ║ Ergo (CHATHISTORY) — one memory, one key per person.                       ║
+# ║                                                                            ║
+# ║ WHY gamja, not The Lounge (decided 2026-12-06 after testing both): The     ║
+# ║ Lounge without its own message log shows empty windows after every        ║
+# ║ restart (it asks Ergo for history before it is connected), with a log it  ║
+# ║ keeps a second copy of every chat. gamja reads Ergo directly.             ║
+# ║ config.json (gamja-config.json): server /socket, autojoin #cantina,        ║
+# ║ auth mandatory — only Ergo accounts get in.                                ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cantina-gamja
+  namespace: cantina
+  labels:
+    app: cantina-gamja
+spec:
+  replicas: 1
+  # WHY one is enough: static files, restarts in a second. No PVC, so
+  # RollingUpdate is fine here (unlike Ergo).
+
+  selector:
+    matchLabels:
+      app: cantina-gamja
+
+  template:
+    metadata:
+      labels:
+        app: cantina-gamja
+    spec:
+      imagePullSecrets:
+        - name: cantina-registry
+          # WHY: same read-only `orchard` pull secret as Ergo's image.
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+        # WHY 101: nginx-unprivileged's own user — made explicit.
+
+      containers:
+        - name: gamja
+          image: git.homehill.de/homehill/gamja:cantina.3a5cf6b
+          # WHY this tag: cantina.<commit> is immutable by our convention
+          # (homehill/gamja, branch cantina; built on chick by Mason).
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+          volumeMounts:
+            - name: config
+              mountPath: /usr/share/nginx/html/config.json
+              subPath: gamja-config.json
+              readOnly: true
+              # WHY subPath: one file into the web root. The generator's hash
+              # suffix rolls the pod on a change (subPath doesn't follow).
+            - name: tmp
+              mountPath: /tmp
+              # WHY: nginx-unprivileged keeps its pid and temp files in /tmp;
+              # the rest of the filesystem is read-only.
+
+          readinessProbe:
+            httpGet:
+              path: /config.json
+              port: http
+            periodSeconds: 15
+            # WHY /config.json: answers only if nginx runs AND the mount is there.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 30
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+              # WHY: nginx serving ~200 kB of static files.
+
+      volumes:
+        - name: config
+          configMap:
+            name: cantina-gamja-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
