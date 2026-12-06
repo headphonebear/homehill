@@ -66,9 +66,11 @@ doas sh -c 'umask 077; openssl rand -hex 20 | tr -d "\n" > /home/coder/stacks/fo
   && chown 1000:1000 /home/coder/stacks/forgejo-runner/data/runner-token'
 ```
 
-WHY `tr -d "\n"`: `--secret-stdin` (step 3) reads *all* of stdin and insists
-on exactly 40 characters — the newline `openssl` appends would make it 41 and
-the registration fails (verified in Forgejo's `cmd/forgejo/actions.go`).
+WHY `tr -d "\n"`: the registration (step 3) reads the secret byte for byte,
+trims nothing and insists on exactly 40 characters — the newline `openssl`
+appends would make it 41 and the registration fails (verified for 15.0.12 in
+Forgejo's `cmd/forgejo/actions.go`: `--secret-file` and `--secret-stdin` both
+take the raw bytes).
 
 ### 3. Offline registration in the Hive (run from barn)
 
