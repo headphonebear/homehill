@@ -1,0 +1,18 @@
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║ 🍸🥔 Cantina — gamja Service (behind Traefik)                               ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+apiVersion: v1
+kind: Service
+metadata:
+  name: cantina-gamja
+  namespace: cantina
+  labels:
+    app: cantina-gamja
+spec:
+  type: ClusterIP
+  selector:
+    app: cantina-gamja
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

@@ -62,6 +62,8 @@ spec:
           ports:
             - name: irc
               containerPort: 6667
+            - name: websocket
+              containerPort: 8097
 
           env:
             - name: ERGO__DATASTORE__POSTGRESQL__PASSWORD

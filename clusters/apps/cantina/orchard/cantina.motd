@@ -7,5 +7,6 @@ Gut zu wissen:
   * Registrierte Channels und Direktnachrichten werden dauerhaft gespeichert.
     Was wir nicht mehr brauchen, fassen wir zusammen und räumen es bewusst weg.
   * Unregistrierte Channels sind Wegwerf-Tische: NICHTS davon wird gespeichert.
-    Wer etwas behalten will, registriert den Channel (/CS REGISTER #name).
+    Wer etwas behalten will, registriert den Channel:
+      /msg ChanServ REGISTER #name
   * Schlüssel und Einladungen gibt es beim Bären.

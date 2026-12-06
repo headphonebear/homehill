@@ -65,6 +65,12 @@ server:
         # Lounge (step 3) talks to it here; TLS for outside clients comes with
         # Traefik's 6697 entrypoint (step 5). Ergo inside the pod has no cert.
         ":6667":
+
+        # cantina: WebSocket for gamja, the web door (step 3). Traefik routes
+        # https://cantina.homehill.de/socket here; TLS ends at Traefik, the
+        # browser's Origin is checked below (websockets.allowed-origins).
+        ":8097":
+            websocket: true
         # If you need to serve plaintext on public interfaces, comment out the above
         # two lines and uncomment the line below (which listens on all interfaces):
         # ":6667":
@@ -144,6 +150,9 @@ server:
         allowed-origins:
             # - "https://ergo.chat"
             # - "https://*.ergo.chat"
+            - "https://cantina.homehill.de"
+            # cantina: only our own door may open a WebSocket — another website
+            # can't make a visitor's browser connect to the Cantina.
 
     # casemapping controls what kinds of strings are permitted as identifiers (nicknames,
     # channel names, account names, etc.), and how they are normalized for case.

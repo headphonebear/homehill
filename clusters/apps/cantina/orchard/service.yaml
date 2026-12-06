@@ -19,3 +19,8 @@ spec:
     - name: irc
       port: 6667
       targetPort: irc
+    - name: websocket
+      port: 8097
+      targetPort: websocket
+      # WHY: gamja's WebSocket — Traefik (ingressroute.yaml, path /socket)
+      # is the only one sending traffic here.
