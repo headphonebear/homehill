@@ -55,6 +55,15 @@ backed up *from now on*. A restore needs only the SSH key and the password.
 **Layout in the cellar:** `<host>/<room>`, e.g. `barn/coder`. External drives get
 their own name (e.g. `granary/`), because they don't belong to any one machine.
 
+**Other hosts get their own sub-account** (since 2026-12-07, first: owlhome, the
+Bärin's PC). Hetzner locks a sub-account into one folder of the box, so owlhome
+(`u729012-sub1` → `owlhome/`) can neither see nor delete barn's compartments. Its
+public key lives in `owlhome/.ssh/authorized_keys` on the box. On such a host,
+`/root/.ssh/config` names the sub-account as `User`, and an empty marker file
+`/etc/ice-cellar/subaccount` tells the script to drop the host prefix: inside the
+sub-account the repo is just `<room>`, on the box it is still `owlhome/<room>`.
+The same script, units and `common.exclude` run on every host.
+
 ---
 
 ## Check: Is it running?
