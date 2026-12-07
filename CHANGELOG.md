@@ -17,6 +17,13 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-07] "The Cellar Door Unlocks Itself" 🧊🔓
+
+### Fixed
+- **Ice Cellar: a shutdown during housekeeping no longer blocks a room.** barn was shut down at 00:26 while `aufraeumen@tinkerbear` was pruning. systemd stopped restic and its ssh connection at the same moment, so the exclusive lock stayed on the box, and every tinkerbear run after that waited 10 minutes and failed (about 20 h without a backup, unlocked by hand). `ice-cellar.sh` now runs `restic unlock` before every run. It only removes stale locks (dead process on this host), so running backups are never touched
+
+---
+
 ## [2026-12-02] "The Cellar Gets a Bucket" 🧊🪣
 One evening, three gaps closed: the last room on barn, Longhorn, and Outline.
 

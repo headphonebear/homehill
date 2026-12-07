@@ -92,6 +92,17 @@ sudo ICE_CELLAR_DRY_RUN=1 ice-cellar zimmer stefan
 barn stays on long enough. If barn gets shut down mid-run, nothing breaks, but no
 snapshot is created and the next run starts over.
 
+**Shut down during housekeeping:** `aufraeumen` holds an *exclusive* lock on the
+room's compartment. On shutdown, systemd stops restic and its ssh connection at the
+same moment, so the lock stays behind on the box (happened 2026-12-07: tinkerbear
+had no backup for 20 hours). Since then every run starts with `restic unlock`,
+which removes only stale locks (dead process on this host), so the room heals itself
+on its next run. By hand, if ever needed:
+
+```bash
+sudo restic -r sftp:ice-cellar:barn/<room> --password-file /root/.config/ice-cellar/<room>.pass unlock
+```
+
 ---
 
 ## Getting things back 🔑
@@ -151,7 +162,7 @@ sudo systemctl daemon-reload
 ## Known gaps
 
 - **Open WebUI (ai)** is a SQLite database that gets copied during operation. It usually works, but isn't guaranteed. Better: a clean `sqlite3 .backup` before the run.
-- **No monitoring yet.** Planned: barn reports "last successful snapshot per room", and Prometheus on Orchard raises an alarm when it gets too old.
+- **No monitoring yet.** Planned: barn reports "last successful snapshot per room", and Prometheus on Orchard raises an alarm when it gets too old. Two views (Stefan 2026-12-07): one with every detail for the SRE bear, and a simple one for the Bärin that only says: all good / fixes itself / the SRE bear should take a look.
 - **Dynamic throttle** (idea): permanently a little bandwidth, more when idle, everything when nobody needs the line.
 - **Not covered by Ice Cellar here:** granary (music, its own trigger when the drive is plugged in), owlhome (the Bärin, by appointment), chick (Postgres `studio`), Orchard/Outline (to S3).
 
