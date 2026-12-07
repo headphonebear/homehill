@@ -29,6 +29,7 @@
 #   /etc/ice-cellar/<account>.exclude        room's excludes      (PRIVATE, not in the public repo)
 #   /etc/ice-cellar/<account>.paths          extra paths, zimmer  (optional, e.g. /srv for ai)
 #   /etc/ice-cellar/<account>.claudes        workplaces, claudes  (optional, e.g. the_shed, porch)
+#   /etc/ice-cellar/subaccount               marker, see REPO_PATH below (optional, e.g. owlhome)
 #
 # Optional env:
 #   ICE_CELLAR_CONF_DIR      different config directory (for tests)
@@ -55,6 +56,18 @@ ACCOUNT=$2
 [[ $ACCOUNT =~ ^[a-z][a-z0-9_-]*$ ]] || die "invalid account name: $ACCOUNT"
 [[ $EUID -eq 0 ]] || die "must run as root"
 
+# WHY the "subaccount" marker (2026-12-07): owlhome logs into its OWN Storage Box
+# sub-account, which Hetzner locks into the box folder owlhome/. It cannot see or
+# delete barn's compartments. Inside that account the path is just <account>, and
+# on the box it still ends up as <host>/<account>. barn uses the main account and
+# keeps the host prefix. A file instead of an environment variable, so that a
+# manual run with sudo finds the same path as the systemd units.
+if [[ -e $CONF_DIR/subaccount ]]; then
+  REPO_PATH=$ACCOUNT
+else
+  REPO_PATH=$HOST/$ACCOUNT
+fi
+
 HOME_DIR=/home/$ACCOUNT
 PASS_FILE=$PASS_DIR/$ACCOUNT.pass
 [[ -d $HOME_DIR ]]  || die "no home: $HOME_DIR"
@@ -67,7 +80,7 @@ DRY=()
 # WHY --retry-lock: "aufraeumen" briefly locks the compartment exclusively. A
 # "claudes" run that lands in those minutes should wait instead of failing.
 repo=(
-  -r "sftp:ice-cellar:$HOST/$ACCOUNT"     # "ice-cellar" = host alias in /root/.ssh/config
+  -r "sftp:ice-cellar:$REPO_PATH"         # "ice-cellar" = host alias in /root/.ssh/config
   --password-file "$PASS_FILE"
   --retry-lock 10m
 )
