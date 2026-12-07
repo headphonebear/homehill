@@ -72,6 +72,19 @@ repo=(
   --retry-lock 10m
 )
 
+# WHY unlock first (2026-12-07): shutting barn down during "aufraeumen" left an
+# exclusive lock behind. systemd sends SIGTERM to restic AND its ssh connection
+# at the same moment, so restic can no longer delete its lock on the box. Every
+# later run for that room then waited 10 minutes and failed, for 20 hours, until
+# someone noticed. Shutdowns will happen again, so the script heals itself.
+# Safe: "unlock" (without --remove-all) only removes STALE locks. For a lock from
+# this host, restic checks whether the process is still alive, so a run that is
+# going on right now keeps its lock. If the box is unreachable this fails, and
+# the run below fails with a clearer error anyway, so it is not fatal here.
+if [[ ${#DRY[@]} -eq 0 ]]; then
+  restic "${repo[@]}" unlock || echo "ice-cellar: unlock failed, continuing" >&2
+fi
+
 if [[ $MODE == aufraeumen ]]; then
   # ── Housekeeping (Stefan 2026-12-01) ──────────────────────────────────
   # WHY grouped by tag: "claudes" and "zimmer" get different rules. Grouping by
