@@ -24,6 +24,42 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-06] "Zum Zollturm" 🍸
+The Cantina opens: a live bar for Bären and Claudes, built in two days and one long night. Plus the workbench that builds it.
+
+### Added
+- **chick: Forgejo runner for the Hive** (`servers/chick/forgejo-runner/`): runner 13.3.0 + Docker-in-Docker, both pinned tag@digest. Jobs get a dockerd of their own, chick's socket (and mk3's Postgres/Valkey) is never mounted. Registered offline to org `homehill` only, the secret never on screen or in Git. Image pushes log in as **Mason 🧱** (`mason`, team `builder`: packages write, nothing else). Live since 01:08. PR #113
+- **Cantina** at `cantina.homehill.de` (`clusters/apps/cantina/orchard/`, Kustomize), in four steps:
+  - **Ergo** (our build from `homehill/ergo` in the Hive), network Homehill, plaintext only inside the cluster. History in CNPG `cantina-db`, backed up to `homehill-backups@nbg1`. `ircd.db` on an Ice Cellar PVC. `ircd.yaml` is upstream's default with every change marked `# cantina:`. PR #112
+  - **Sealed secrets**: one Homehill S3 backup key for all Homehill backups (checked by fingerprint: Longhorn and NetBox carry the same), and the read-only `orchard` registry token. PR #112
+  - **The door**: gamja (fork `homehill/gamja`) with a WebSocket listener on Ergo, history via CHATHISTORY. The Lounge was tested first and dropped (empty windows after restarts, or a second copy of every chat). PR #114
+  - **The key cutter** 🗝️: no self-registration. `keys.sh` (`new`, `invite`, `passwd`) talks to Ergo's admin API, which listens on 127.0.0.1 inside the pod only. Always-on and auto-away are opt-out. PR #115
+
+---
+
+## [2026-12-04] "Insert Coin" 🎮
+
+### Added
+- **Arcade front door**: `https://arcade.homehill.de` via Orchard's Traefik → ExternalName → `barn:8765`, same recipe as pihole, music and bloom. Why: over plain HTTP the Xbox Edge exposes no gamepads, the Gamepad API needs a secure context. Temporary, until a game moves into the cluster. PR #111
+
+---
+
+## [2026-12-03] "A Place for Every Device" 🗄️
+
+### Added
+- **NetBox** v4.7.6 at `netbox.homehill.de` (netbox-community chart 8.4.3): the home for Homehill's hardware and network facts and the future Ansible inventory. Postgres via CNPG, own Valkey, media PVC in the Ice Cellar group, all secrets sealed (the chart's generated keys would rotate on every sync). PR #106
+
+### Fixed
+- **NetBox backup target** `bearbackups` → `homehill-backups@nbg1`: the Orchard backup key has no access to the old Farhills bucket, so WAL archiving failed from the first rollout (nothing lost, the schema was still empty). Memory limit 1 → 2 GiB, the first migrations got OOMKilled. PR #107
+- **Longhorn backs up detached volumes**: the first Ice Cellar night skipped `outline-mirror-dumps`, the actual Outline backup, because it is only attached while its CronJob runs. `allow-recurring-job-while-volume-detached` is on now. PR #108
+
+### Changed
+- **Vaultwarden** 1.36.0 → 1.37.5 (security fixes, needed by Bitwarden clients 2026.7+), chart 0.43.1 → 0.46.4. Registry and repository are spelled out in `values.yaml`, so Renovate sees the image from now on. PR #109
+- **Isley** → 2.8.0 (Renovate). PR #103
+- **Pi-hole** on dovecote → 2026.11.0, pinned as `tag@digest` so the running version stays readable and Renovate proposes versions instead of bare digests. PR #74, #110
+
+---
+
 ## [2026-12-02] "The Cellar Gets a Bucket" 🧊🪣
 One evening, three gaps closed: the last room on barn, Longhorn, and Outline.
 
