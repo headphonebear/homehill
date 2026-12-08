@@ -1,0 +1,19 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ studio-dump 🐥➜🧊: once a day                                         ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Enable: systemctl enable --now studio-dump.timer
+#
+# WHY 22:00 + Persistent: mk3 curates in the evening. barn is off at night
+# (Stefan 2026-12-01), so a missed run is caught up a few minutes after the
+# next boot instead of waiting a whole day.
+
+[Unit]
+Description=studio-dump: mk3's database from chick, daily
+
+[Timer]
+OnCalendar=*-*-* 22:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
