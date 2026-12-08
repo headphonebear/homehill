@@ -8,6 +8,27 @@ treated as data).
 
 Named for a hatchling: freshly out of the egg, room to grow.
 
+## A dev server: may go up in smoke 🐥🧌💥
+
+chick is a **development server**, on purpose and for good. Things are built
+and tried here, and some day it may turn from a little yellow chick into a big
+green Hulk and then into a brownish-purple cloud of smoke. That has to be fine.
+
+So the rule is: **nothing lives only on chick.** Whoever keeps data here takes
+it home. chick itself has no backup and needs none (Stefan, 2026-12-08).
+
+| On chick | If chick is gone |
+|----------|------------------|
+| mk3's curation, schema `studio` in Postgres | barn fetches a dump every day, see [`servers/barn/studio-dump/`](../barn/studio-dump/README.md) |
+| mk3's catalog, schema `public` | rebuilt by the indexer from the FLACs (also in that dump) |
+| Valkey | a cache, comes back by itself |
+| `/mnt/music` | a working copy; the music's master lives elsewhere |
+| Runner, DinD, images | a cache; the runner registers again with a new token |
+| Stacks and their config | in this repo; passwords in Vaultwarden |
+
+New data on chick that cannot be rebuilt? Then it gets a way home first, before
+it matters.
+
 ## Hardware
 
 - **Box**: ASUS NUC 14 Essential (`NUC14MNK`) — one of the two N150s freed when

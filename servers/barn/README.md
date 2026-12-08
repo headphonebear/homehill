@@ -34,6 +34,9 @@ Every room on barn is backed up by **Ice Cellar** (restic → Hetzner Storage Bo
 the Claudes every 15 minutes, whole homes daily (throttled). Details, restore
 and how to add new rooms: [`ice-cellar/README.md`](ice-cellar/README.md).
 
+barn also fetches mk3's database from chick once a day, so it lands in the mk3
+room: [`studio-dump/README.md`](studio-dump/README.md).
+
 ## Docker Services
 
 All services run via Docker Compose in isolated subdirectories under `docker/`.

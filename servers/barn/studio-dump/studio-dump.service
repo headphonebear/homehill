@@ -1,0 +1,18 @@
+# ╔══════════════════════════════════════════════════════════════════════╗
+# ║ studio-dump 🐥➜🧊: mk3's database from chick to barn                  ║
+# ╚══════════════════════════════════════════════════════════════════════╝
+# Started by studio-dump.timer. Logs: journalctl -u studio-dump
+# Install: see README.md next to this file.
+
+[Unit]
+Description=studio-dump: fetch mk3's database from chick
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=mk3
+Group=mk3
+ExecStart=/usr/local/bin/studio-dump
+Nice=10
+IOSchedulingClass=idle

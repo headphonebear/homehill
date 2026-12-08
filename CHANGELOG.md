@@ -17,6 +17,16 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-08] "The Chick May Explode" 🐥🧌💥
+
+### Added
+- **studio-dump** (`servers/barn/studio-dump/`): once a day barn fetches mk3's database from chick, through its own SSH tunnel as the read role `studio`, into `~mk3/studio/dumps/`. The Ice Cellar takes it from there with the mk3 room, so mk3's curation (845 artist verdicts, a wishlist) finally has a backup. Restore tested in a throwaway Postgres 16
+
+### Changed
+- **chick is declared a dev server that may go up in smoke.** Nothing lives only on chick: whoever keeps data there takes it home. chick itself gets no backup. The README lists what is on it and how each piece comes back
+
+---
+
 ## [2026-12-07] "The Cellar Door Unlocks Itself" 🧊🔓
 
 ### Added
