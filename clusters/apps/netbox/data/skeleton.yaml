@@ -1,0 +1,57 @@
+# The NetBox skeleton: the empty shelves before anything goes on them.
+#
+# Sites, rooms (locations), roles and tags as decided on 2026-12-02.
+# No devices, no IPs: those come from the (semi-)automatic first fill.
+# Load with ./load.py (dry run by default, --apply to write).
+#
+# Rules:
+#   - slugs are ASCII lowercase (baerzimmer), display names are German
+#   - the loader only creates and updates, it never deletes;
+#     removing a line here does not remove the object in NetBox
+
+sites:
+  - slug: wohnung
+    name: Wohnung
+    status: active
+  - slug: dachboden
+    name: Moms Dachboden
+    status: active
+    description: Lager, trocken und frostfrei. Räume erst, wenn dort etwas ins Netz kommt.
+
+# Locations = rooms. All in the flat for now.
+locations:
+  - { site: wohnung, slug: lobby,           name: Lobby }
+  - { site: wohnung, slug: flur,            name: Flur }
+  - { site: wohnung, slug: kueche,          name: Küche }
+  - { site: wohnung, slug: wohnzimmer,      name: Wohnzimmer }
+  - { site: wohnung, slug: badezimmer,      name: Badezimmer }
+  - { site: wohnung, slug: baerzimmer,      name: Bärzimmer }
+  - { site: wohnung, slug: baerinzimmer,    name: Bärinzimmer }
+  - { site: wohnung, slug: balkon,          name: Balkon }
+  - { site: wohnung, slug: balkonverschlag, name: Balkonverschlag, description: "Kleiner Abstellraum, nur über den Balkon erreichbar" }
+  - { site: wohnung, slug: keller,          name: Keller }
+
+device_roles:
+  - { slug: k8s-node,     name: K8s-Node,     color: 2e7d32, description: "Orchard-Knoten" }
+  - { slug: server,       name: Server,       color: 1565c0, description: "Eigenständiger Host mit Diensten" }
+  - { slug: workstation,  name: Workstation,  color: 6a1b9a, description: "Arbeits- und Bastelrechner" }
+  - { slug: network,      name: Netzwerk,     color: 455a64, description: "Router, Switch, Access Point" }
+  - { slug: iot-station,  name: IoT-Station,  color: f9a825, description: "Selbstgebaute Stationen (station<ort>)" }
+  - { slug: camera,       name: Kamera,       color: 795548 }
+  - { slug: music-player, name: Musikplayer,  color: c2185b, description: "Netzwerk-Player, Namen nach Vögeln" }
+  - { slug: streamer,     name: Streamer,     color: ef6c00, description: "Chromecast, TV-PC" }
+  - { slug: storage,      name: Speicher,     color: 00838f, description: "NAS und Datenträger mit eigener Netzadresse" }
+  - { slug: laptop,       name: Laptop,       color: 5e35b1, description: "Mobile Rechner, wandern zwischen den Räumen" }
+  - { slug: mobile,       name: Mobilgerät,   color: 9e9e9e, description: "Handys und Tablets" }
+  - { slug: maker,        name: Werkstatt,    color: 8d6e63, description: "3D-Drucker und anderes Werkstattgerät" }
+
+inventory_item_roles:
+  - { slug: storage-media, name: Datenträger, color: 00838f, description: "Platten, SD-Karten, alles was Daten hält" }
+  - { slug: peripheral,    name: Peripherie,  color: 9e9e9e, description: "Angestecktes ohne eigene Netzadresse" }
+
+tags:
+  - { slug: musik,      name: musik,      color: c2185b }
+  - { slug: smarthome,  name: smarthome,  color: f9a825 }
+  - { slug: orchard,    name: orchard,    color: 2e7d32 }
+  - { slug: bearin,     name: bearin,     color: 7b1fa2 }
+  - { slug: ice-cellar, name: ice-cellar, color: 0288d1, description: "Wird im Ice Cellar gesichert" }
