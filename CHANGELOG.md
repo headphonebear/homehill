@@ -17,6 +17,11 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-09] "Empty Shelves" 🗄️
+
+### Added
+- **NetBox skeleton** in `clusters/apps/netbox/data/`: `skeleton.yaml` holds the empty shelves (2 sites, 10 rooms, 12 device roles, 2 inventory item roles, 5 tags), `load.py` loads it over the API. Only creates and updates, never deletes; dry run unless `--apply`. Loaded under Claude's own NetBox account (view/add/change, no delete) with a v2 token, so the change log shows who did what. No devices or IPs yet: those come from the semi-automatic first fill.
+
 ## [2026-12-08] "The Chick May Explode" 🐥🧌💥
 
 ### Added
