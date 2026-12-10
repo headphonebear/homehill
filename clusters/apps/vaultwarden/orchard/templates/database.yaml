@@ -1,7 +1,7 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ Vaultwarden PostgreSQL — CloudNativePG Cluster + ScheduledBackup           ║
 # ║ Single-instance PG for the vault, with continuous WAL archiving + daily base ║
-# ║ backups to Hetzner Object Storage (bucket `bearbackups`).                    ║
+# ║ backups to Hetzner Object Storage (bucket `homehill-backups`).               ║
 # ║                                                                            ║
 # ║ FRESH INSTALL: the Cluster is created EMPTY (bootstrap.initdb). Unlike the   ║
 # ║ memos migration there is no data to restore — Vaultwarden runs its own       ║

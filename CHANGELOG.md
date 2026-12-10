@@ -21,6 +21,7 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ### Changed
 - **NetBox v4.7.6 → v4.7.7** (chart 8.4.5) and its **Valkey 9.1.4 → 9.1.5** (security fixes). Replaces Renovate's PR #123, which bumped only the chart: `values.yaml` pinned the NetBox tag alone, so Renovate never saw the image, and the labels would have claimed v4.7.7 while v4.7.6 kept running. Both images now carry `repository` and `tag` side by side, so Renovate sees them from now on (same lesson as Vaultwarden, PR #109).
+- **The last four databases move to `homehill-backups`** 🧊: Forgejo (hive), Memos, Vaultwarden and Isley sent their CNPG backups to `bearbackups` (Farhills project, hel1) until now. They now use the Homehill backup key and `homehill-backups/orchard/<app>` in Nürnberg, like NetBox and Cantina. The key was resealed for each namespace straight from NetBox's secret, so the plaintext was never shown. The Sealed-Secrets disaster-recovery copy moves along, and `SECRETS.md` says so. The point-in-time history starts fresh in the new bucket. Once the first nightly backups have landed there, `bearbackups` can be deleted.
 
 ## [2026-12-09] "Empty Shelves" 🗄️
 

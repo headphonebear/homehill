@@ -19,10 +19,12 @@ database:
 
 # ── S3 backup target (Hetzner Object Storage) ─────────────────────────────────
 backup:
-  destinationPath: s3://bearbackups/orchard/memos
-  # WHY: Shared bucket `bearbackups`, namespaced by a per-app prefix so future
-  # DBs (vaultwarden, ...) can share the bucket without colliding.
-  endpointURL: https://hel1.your-objectstorage.com
+  destinationPath: s3://homehill-backups/orchard/memos
+  # WHY this bucket: Homehill's backups go to `homehill-backups` (nbg1), one
+  # prefix per source (see storage/orchard/values.yaml → defaultBackupStore).
+  # Moved off `bearbackups` (Farhills, hel1) on 2026-12-10 so that bucket can
+  # be deleted; the PITR history restarts here from that day.
+  endpointURL: https://nbg1.your-objectstorage.com
   retention: "30d"
 
 # ── Memos application ─────────────────────────────────────────────────────────

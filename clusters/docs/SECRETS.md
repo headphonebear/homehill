@@ -363,12 +363,12 @@ one case where the cluster is gone. So it must not depend on anything that runs
 *on* the cluster — **not Vaultwarden** (it lives on Orchard; its attachments sit on
 a Longhorn volume, not even in the CNPG S3 backups).
 
-Current setup (2026-10-10):
+Current setup (2026-10-10; copy 2 moved to `homehill-backups` on 2026-12-10):
 
 | Copy | Where | Access without Orchard |
 |---|---|---|
 | 1 | USB stick → `homehill/sealed-secrets-keys-backup-YYYY-MM-DD.yaml.gpg` | physical |
-| 2 | `s3://bearbackups/orchard/dr/` (Hetzner Object Storage, hel1) | Hetzner console login, or `~/.s3cfg` on barn |
+| 2 | `s3://homehill-backups/orchard/dr/` (Hetzner Object Storage, project Homehill, nbg1) | Hetzner console login, or s3cmd with the Homehill backup key ("Homehill Backup Key für S3" in Bitwarden — the clients keep an offline copy) |
 | Passphrase | **on paper**, kept apart from the stick | — |
 
 ```bash
@@ -377,7 +377,8 @@ gpg --symmetric --cipher-algo AES256 \
   --output <stick>/homehill/sealed-secrets-keys-backup-$(date +%F).yaml.gpg \
   sealed-secrets-keys-backup.yaml
 gpg --decrypt <stick>/homehill/sealed-secrets-keys-backup-*.yaml.gpg | grep -c '^- apiVersion'
-s3cmd put <stick>/homehill/sealed-secrets-keys-backup-*.yaml.gpg s3://bearbackups/orchard/dr/
+s3cmd --host=nbg1.your-objectstorage.com --host-bucket='%(bucket)s.nbg1.your-objectstorage.com' \
+  put <stick>/homehill/sealed-secrets-keys-backup-*.yaml.gpg s3://homehill-backups/orchard/dr/
 shred -u sealed-secrets-keys-backup.yaml   # never leave the plaintext around
 ```
 
