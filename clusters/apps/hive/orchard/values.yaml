@@ -21,15 +21,18 @@ database:
 
 # ── S3 backup target (Hetzner Object Storage) — read by templates/database.yaml ─
 backup:
-  destinationPath: s3://bearbackups/orchard/hive
-  # WHY: shared bucket `bearbackups`, per-app prefix (memos set the precedent).
-  endpointURL: https://hel1.your-objectstorage.com
+  destinationPath: s3://homehill-backups/orchard/hive
+  # WHY this bucket: Homehill's backups go to `homehill-backups` (nbg1), one
+  # prefix per source (see storage/orchard/values.yaml → defaultBackupStore).
+  # Moved off `bearbackups` (Farhills, hel1) on 2026-12-10 so that bucket can
+  # be deleted; the PITR history restarts here from that day.
+  endpointURL: https://nbg1.your-objectstorage.com
   retention: "30d"
-  # ⚠️ NOTE WHAT THIS DOES *NOT* COVER: this backs up the DATABASE only. The git
-  # repositories themselves sit on the Longhorn PVC and are protected by Longhorn
-  # replication, not by S3. For Hive that is an acceptable asymmetry — every
-  # Claude that clones the stream holds a full copy of the history, which is the
-  # oldest backup strategy there is. Revisit if repos land here that nobody clones.
+  # NOTE: this backs up the DATABASE only (users, repo records, issues, tokens).
+  # The git repositories, packages and LFS sit on the Longhorn PVC
+  # `hive-repositories`, which joined the Ice Cellar 🧊 on 2026-12-02 (see
+  # forgejo.persistence below): Longhorn ships it to S3 nightly. Every new repo
+  # lands on that PVC, so it is covered without any extra step.
 
 # ── Our local templates (IngressRoute) ───────────────────────────────────────
 app:

@@ -1,7 +1,7 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ Isley PostgreSQL — CloudNativePG Cluster + ScheduledBackup                  ║
 # ║ Single-instance PG for the grow-tracker, with continuous WAL archiving +     ║
-# ║ nightly base backups to Hetzner Object Storage (bucket `bearbackups`).       ║
+# ║ nightly base backups to Hetzner Object Storage (bucket `homehill-backups`).  ║
 # ║                                                                            ║
 # ║ FRESH INSTALL: the Cluster is created EMPTY (bootstrap.initdb). Isley runs    ║
 # ║ its own numbered schema migrations on first connect against the empty db,     ║
@@ -80,10 +80,12 @@ spec:
   backup:
     retentionPolicy: "30d"
     barmanObjectStore:
-      destinationPath: s3://bearbackups/orchard/isley
-      # WHY: shared bucket `bearbackups`, per-app prefix (memos set the precedent,
-      # vaultwarden followed) so each DB's backups live side by side.
-      endpointURL: https://hel1.your-objectstorage.com
+      destinationPath: s3://homehill-backups/orchard/isley
+      # WHY this bucket: Homehill's backups go to `homehill-backups` (nbg1), one
+      # prefix per source (see storage/orchard/values.yaml → defaultBackupStore).
+      # Moved off `bearbackups` (Farhills, hel1) on 2026-12-10 so that bucket can
+      # be deleted; the PITR history restarts here from that day.
+      endpointURL: https://nbg1.your-objectstorage.com
       s3Credentials:
         accessKeyId:
           name: isley-db-s3-backup

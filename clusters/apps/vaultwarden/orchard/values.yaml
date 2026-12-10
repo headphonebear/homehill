@@ -21,10 +21,12 @@ database:
 
 # ── S3 backup target (Hetzner Object Storage) — read by templates/database.yaml ─
 backup:
-  destinationPath: s3://bearbackups/orchard/vaultwarden
-  # WHY: shared bucket `bearbackups`, per-app prefix (memos set the precedent) so
-  # each DB's backups live side by side without colliding.
-  endpointURL: https://hel1.your-objectstorage.com
+  destinationPath: s3://homehill-backups/orchard/vaultwarden
+  # WHY this bucket: Homehill's backups go to `homehill-backups` (nbg1), one
+  # prefix per source (see storage/orchard/values.yaml → defaultBackupStore).
+  # Moved off `bearbackups` (Farhills, hel1) on 2026-12-10 so that bucket can
+  # be deleted; the PITR history restarts here from that day.
+  endpointURL: https://nbg1.your-objectstorage.com
   retention: "30d"
 
 # ── Our local templates (IngressRoute) ────────────────────────────────────────

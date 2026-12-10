@@ -1,7 +1,7 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ Memos PostgreSQL — CloudNativePG Cluster + ScheduledBackup                ║
 # ║ Single-instance PG for memos, with continuous WAL archiving + daily base   ║
-# ║ backups to Hetzner Object Storage (bucket `bearbackups`).                   ║
+# ║ backups to Hetzner Object Storage (bucket `homehill-backups`).              ║
 # ║                                                                            ║
 # ║ MIGRATION NOTE: this Cluster is created EMPTY (bootstrap.initdb). The       ║
 # ║ swarm data is loaded afterwards via `pg_dump | pg_restore` (the swarm PG    ║

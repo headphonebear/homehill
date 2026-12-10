@@ -1,7 +1,7 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ 🐝 Hive PostgreSQL — CloudNativePG Cluster + ScheduledBackup               ║
 # ║ Single-instance PG for the Forgejo forge, with continuous WAL archiving +   ║
-# ║ daily base backups to Hetzner Object Storage (bucket `bearbackups`).        ║
+# ║ daily base backups to Hetzner Object Storage (bucket `homehill-backups`).   ║
 # ║                                                                            ║
 # ║ FRESH INSTALL: the Cluster is created EMPTY (bootstrap.initdb). Forgejo runs ║
 # ║ its own schema migrations on first connect, so DB + app deploy in one shot — ║
