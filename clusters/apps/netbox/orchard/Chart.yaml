@@ -22,7 +22,7 @@ version: 1.0.0
 dependencies:
   - name: netbox
     repository: oci://ghcr.io/netbox-community/netbox-chart
-    version: "8.4.3"
+    version: "8.4.5"
     # WHY: the official community chart, now published ONLY as OCI on ghcr.io
     # (no classic index.yaml repo any more). Pinned — chart 8.4.3 ships NetBox
     # v4.7.6. Its values live under the `netbox:` key in values.yaml.
