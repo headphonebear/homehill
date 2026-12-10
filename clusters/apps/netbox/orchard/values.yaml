@@ -37,9 +37,13 @@ backup:
 # ── Valkey (cache + task queue) — read by templates/valkey.yaml ───────────────
 valkey:
   name: netbox-valkey
-  tag: "9.1.4-alpine"
-  # WHY 9.1.4: newest patch of the 9.1 line (checked 2026-12-02); 9.2.0 is
-  # out but a fresh .0 buys a cache nothing. Official image, pinned.
+  image:
+    repository: valkey/valkey
+    tag: "9.1.5-alpine"
+  # WHY repository + tag side by side: Renovate's helm-values manager only
+  # recognises an image when both stand together. With the tag alone it never
+  # saw this Valkey (9.1.5 with security fixes, 2026-12-09, came without a PR).
+  # WHY the 9.1 line: 9.2 is out, but a fresh minor buys a cache nothing.
 
 # ── Media PVC — read by templates/media-pvc.yaml ──────────────────────────────
 media:
@@ -57,9 +61,15 @@ app:
 # ════════════════════════════════════════════════════════════════════════════
 netbox:
   image:
-    tag: "v4.7.6"
-    # WHY: pin explicitly (the chart would default to its appVersion) so the
+    registry: ghcr.io
+    repository: netbox-community/netbox
+    tag: "v4.7.7"
+    # WHY pin explicitly (the chart would default to its appVersion): the
     # running version is readable right here.
+    # WHY registry + repository spelled out (same as the chart defaults):
+    # Renovate only sees an image when repository and tag stand together. With
+    # the tag alone it bumped only the chart (PR #123), and the labels would
+    # have claimed v4.7.7 while v4.7.6 kept running.
 
   # ── Secrets: ALWAYS from our SealedSecrets, never chart-generated ───────────
   existingSecret: netbox-config

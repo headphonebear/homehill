@@ -17,6 +17,11 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-10] Renovate Thursday 🔧
+
+### Changed
+- **NetBox v4.7.6 → v4.7.7** (chart 8.4.5) and its **Valkey 9.1.4 → 9.1.5** (security fixes). Replaces Renovate's PR #123, which bumped only the chart: `values.yaml` pinned the NetBox tag alone, so Renovate never saw the image, and the labels would have claimed v4.7.7 while v4.7.6 kept running. Both images now carry `repository` and `tag` side by side, so Renovate sees them from now on (same lesson as Vaultwarden, PR #109).
+
 ## [2026-12-09] "Empty Shelves" 🗄️
 
 ### Added
