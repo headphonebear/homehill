@@ -1,6 +1,6 @@
 dependencies:
 - name: netbox
   repository: oci://ghcr.io/netbox-community/netbox-chart
-  version: 8.4.5
-digest: sha256:eedf78e4b20298ff7f9bcd2e5a0bf1d98c48a3aecf67be93ed1dae9b1f54e1a9
-generated: "2026-12-10T19:04:16.506246372+01:00"
+  version: 8.4.7
+digest: sha256:fa4fd9b9e453c7496421ffc1aa00b987887b291f6c1701df3849729d2193daab
+generated: "2026-12-12T15:02:48.970420726Z"
