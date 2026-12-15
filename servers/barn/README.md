@@ -39,26 +39,28 @@ room: [`studio-dump/README.md`](studio-dump/README.md).
 
 ## Docker Services
 
-All services run via Docker Compose in isolated subdirectories under `docker/`.
+Each service runs via Docker Compose from its own subdirectory here.
+
+**No Portainer, no GitOps on barn** (since 2026-12-15). barn is a workstation,
+not a server. GitOps has one home: ArgoCD on Orchard. A second mechanism here
+redeployed barn's stacks on *every* commit to `main` and nobody used its UI.
 
 ### Currently Running
 
-- **Portainer** – Container management UI (`http://localhost:9000`)
+- **Ollama + Open WebUI** – local LLMs on the RTX 3060 ([`ollama/`](ollama/README.md))
+- **Stirling-PDF** – PDF toolkit ([`stirling-pdf/`](stirling-pdf/)), moving to Orchard
 
 ### Planned Services
 
-- **Gitea** – Self-hosted Git server for GitOps workflows
 - **Dozzle** – Real-time Docker log viewer
-- **Stirling-PDF** – Self-hosted PDF manipulation toolkit
-- **BookStack** – Documentation and wiki for Homelab projects
 - **n8n** – Workflow automation engine
 
 ## How to Deploy Services
 
-Each service lives in its own subdirectory with a `docker-compose.yml`:
+Each service lives in its own subdirectory with a `docker-compose.yaml`:
 
 ```bash
-cd ~/projects/homehill/servers/barn/docker/<service-name>
+cd ~/projects/homehill/servers/barn/<service-name>
 docker compose up -d
 ```
 
