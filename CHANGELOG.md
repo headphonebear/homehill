@@ -17,6 +17,19 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-15] "Spring Cleaning in the Barn" 🧹
+
+### Removed
+- **Portainer on barn**, and with it barn's second GitOps mechanism. Its three Git stacks (`bookstack`, `dumbware`, `stirling_pdf`) polled `main` every 5 minutes and redeployed on *every* new commit, not only when their own files changed (e.g. 2026-12-10, right after PR #131). Portainer was an outdated 2.33 LTS, served plain HTTP on the LAN with the Docker socket mounted, and nobody used it. GitOps lives in ArgoCD on Orchard; barn is a workstation, not a server.
+- **BookStack**, **Dumbware** (Kan, Do, Pad, Drop, Budget, Assets), the **local Grafana** and the **old barn Qdrant** (stopped since July; Qdrant lives on Orchard). Their folders `servers/barn/{portainer,bookstack,dumbware,qdrant}` are gone from the repo. Nothing in them was still needed.
+- Leftovers from the ROCm days in January (old Open WebUI and Ollama data, an empty Stable Diffusion skeleton). barn's root partition went from 87 % to 64 % used, because Portainer had put its stacks' bind mounts under `/data` on `/`.
+
+### Changed
+- barn's README lists what really runs there now (Ollama + Open WebUI, Stirling-PDF) and says why there is no Portainer. The Ollama stack's comments no longer refer to Portainer or a local Grafana.
+
+### Still on barn, for now
+- **Stirling-PDF** keeps running as Portainer last deployed it from `servers/barn/stirling-pdf/` (its data still sits under `/data/compose/4`), until it moves to Orchard.
+
 ## [2026-12-10] Renovate Thursday 🔧
 
 ### Changed

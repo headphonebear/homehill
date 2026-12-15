@@ -2,8 +2,9 @@
 # ║ Ollama + Open WebUI on barn's RTX 3060 (CUDA)                        ║
 # ║ Recycled from the old Radeon 780M / ROCm stack (2026-10-20).         ║
 # ╚══════════════════════════════════════════════════════════════════════╝
-# Storage on /srv with absolute paths, same convention as qdrant.
-# WHY: Portainer runs stacks from changing working dirs — relative ./ paths break.
+# Storage on /srv with absolute paths.
+# WHY: data stays out of the repo checkout and does not depend on the working
+# dir. (Portainer used to run stacks from changing dirs; it is gone since 2026-12-15.)
 
 services:
   ollama:
@@ -44,7 +45,8 @@ services:
     container_name: open-webui-barn
     restart: unless-stopped
     ports:
-      # WHY: 3080, not 3000 — grafana already holds 3000 on barn.
+      # WHY: 3080, not 3000 — a local grafana held 3000 back then (removed
+      # 2026-12-15). Kept so bookmarks keep working.
       - "3080:8080"
     environment:
       - TZ=Europe/Berlin

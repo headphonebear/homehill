@@ -20,11 +20,12 @@ proves itself. Then it gets a name (like bloom) and a front door on Orchard.
 | Compose stack | this dir | ✅ |
 | Models (`ollama pull`) | `/srv/docker/ollama/data` | no — data |
 | Open WebUI users, chats, settings | `/srv/docker/open-webui/data` | **never** |
-| Old ROCm-era Open WebUI data | `/srv/docker/open-webui.old-rocm` | no — kept until confirmed unneeded, then delete |
+
+The old ROCm-era Open WebUI data (`/srv/docker/open-webui.old-rocm`, one test chat) was deleted on 2026-12-15.
 
 ## Run / update
 
-Started by hand for now (not yet a Portainer stack):
+Started by hand with Docker Compose (barn has no Portainer since 2026-12-15):
 
 ```bash
 cd servers/barn/ollama
@@ -42,7 +43,7 @@ Both images are pinned on purpose — Ollama ships several releases a week.
   in a chat (6237 tokens: image + history + Open WebUI's tool definitions).
 - **`OLLAMA_NO_CLOUD=true`** — no pass-through to ollama.com cloud models; nothing
   leaves the house.
-- **Port 3080** for Open WebUI — grafana already holds 3000 on barn.
+- **Port 3080** for Open WebUI — a local grafana held 3000 back then (removed 2026-12-15); kept so bookmarks keep working.
 
 ## Models
 
