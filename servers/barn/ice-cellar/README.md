@@ -31,6 +31,7 @@ memory would have to wait for the photos. Separated, a Claude is never more than
 | zimmer | 1/day for 7 days, 1/week for 8 weeks, 1/month for 12 months |
 
 The first snapshots taken by hand (tag `first-run`) are never deleted.
+While a room's zimmer run is unfinished, `prune` is skipped (see below).
 
 ---
 
@@ -99,8 +100,17 @@ sudo ICE_CELLAR_DRY_RUN=1 ice-cellar zimmer stefan
 ```
 
 **Large first runs** (e.g. photos, ~70 GB ≈ 4 h) start by hand on an evening when
-barn stays on long enough. If barn gets shut down mid-run, nothing breaks, but no
-snapshot is created and the next run starts over.
+barn stays on long enough. If the machine gets shut down mid-run, nothing breaks
+and no snapshot is created. The data uploaded so far stays on the box, so the
+next run re-reads all files but only uploads what is still missing. A big run can
+therefore be spread over several evenings.
+
+**Unfinished zimmer runs are protected from housekeeping:** `prune` deletes all
+data that no snapshot points to, and that includes a half-done upload (happened
+2026-12-14: owlhome/tinkerbearin lost 83 GiB, two evenings of uploading). So
+`zimmer` writes `/var/lib/ice-cellar/<room>.zimmer-unfinished` before it starts
+and removes it only once a snapshot is saved. While the note is there,
+`aufraeumen` only thins out snapshots and skips `prune` until the next week.
 
 **Shut down during housekeeping:** `aufraeumen` holds an *exclusive* lock on the
 room's compartment. On shutdown, systemd stops restic and its ssh connection at the
