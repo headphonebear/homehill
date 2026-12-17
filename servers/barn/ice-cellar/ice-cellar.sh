@@ -30,6 +30,8 @@
 #   /etc/ice-cellar/<account>.paths          extra paths, zimmer  (optional, e.g. /srv for ai)
 #   /etc/ice-cellar/<account>.claudes        workplaces, claudes  (optional, e.g. the_shed, porch)
 #   /etc/ice-cellar/subaccount               marker, see REPO_PATH below (optional, e.g. owlhome)
+#   /var/lib/ice-cellar/<account>.zimmer-unfinished
+#                                            written by zimmer, see STATE_DIR below (no need to touch)
 #
 # Optional env:
 #   ICE_CELLAR_CONF_DIR      different config directory (for tests)
@@ -76,6 +78,19 @@ PASS_FILE=$PASS_DIR/$ACCOUNT.pass
 DRY=()
 [[ ${ICE_CELLAR_DRY_RUN:-0} == 1 ]] && DRY=(--dry-run)
 
+# WHY a "zimmer unfinished" note (2026-12-17): a big zimmer run that gets cut
+# off (owlhome is shut down every evening) leaves its uploaded data on the box
+# without a snapshot. The next run picks that data up again, so the upload goes
+# on where it stopped. But to prune, data without a snapshot is garbage: on
+# 2026-12-14 the weekly aufraeumen deleted 83 GiB of tinkerbearin's first run,
+# two evenings of uploading. So zimmer writes this note before it starts and
+# removes it only when restic has saved a snapshot. While the note is there,
+# aufraeumen only thins out snapshots and leaves the data alone.
+# On local disk, not on the box: it must survive a reboot, and it describes
+# this machine's unfinished run.
+STATE_DIR=/var/lib/ice-cellar
+UNFINISHED=$STATE_DIR/$ACCOUNT.zimmer-unfinished
+
 # Shared by all modes: which compartment, which key.
 # WHY --retry-lock: "aufraeumen" briefly locks the compartment exclusively. A
 # "claudes" run that lands in those minutes should wait instead of failing.
@@ -113,7 +128,13 @@ if [[ $MODE == aufraeumen ]]; then
   restic "${repo[@]}" forget "${DRY[@]}" --host "$HOST" --tag zimmer --group-by host,tags \
     --keep-daily 7 --keep-weekly 8 --keep-monthly 12
   # WHY a separate prune: forget only crosses snapshots off the list, prune
-  # actually deletes unneeded data (incl. leftovers of interrupted runs).
+  # actually deletes unneeded data.
+  # Not while a zimmer run is unfinished (see UNFINISHED above): its uploaded
+  # data has no snapshot yet and would be deleted. Prune waits for next week.
+  if [[ -e $UNFINISHED ]]; then
+    echo "ice-cellar: zimmer $ACCOUNT unfinished since $(date -r "$UNFINISHED" '+%F %R'), skipping prune"
+    exit 0
+  fi
   if [[ ${#DRY[@]} -eq 0 ]]; then
     exec restic "${repo[@]}" prune
   else
@@ -165,4 +186,21 @@ case $MODE in
 esac
 
 echo "ice-cellar: $MODE $ACCOUNT → $HOST/$ACCOUNT"
-exec restic "${repo[@]}" "${args[@]}"
+
+if [[ $MODE == claudes || ${#DRY[@]} -gt 0 ]]; then
+  exec restic "${repo[@]}" "${args[@]}"
+fi
+
+# zimmer, for real: note first, then upload (see UNFINISHED above).
+# The note keeps the date of the first cut-off run, so the log says how long
+# a room has been waiting.
+mkdir -p "$STATE_DIR"
+[[ -e $UNFINISHED ]] || touch "$UNFINISHED"
+rc=0
+restic "${repo[@]}" "${args[@]}" || rc=$?
+# WHY also on 3: restic exits with 3 when it could not read some files, but
+# the snapshot is saved, so nothing is left without one.
+if [[ $rc -eq 0 || $rc -eq 3 ]]; then
+  rm -f "$UNFINISHED"
+fi
+exit "$rc"

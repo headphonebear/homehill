@@ -17,6 +17,16 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-17] "Don't Sweep Up the Half-Carried Boxes" 🧊📦
+
+### Fixed
+- **Ice Cellar: housekeeping no longer deletes an unfinished upload.** owlhome is shut down every evening, so tinkerbearin's first room backup (~116 GiB) was meant to be spread over several evenings: restic keeps the uploaded data and the next run picks it up. Two evenings (2026-12-09 and 12-10) got cut off at shutdown, as planned. But on 2026-12-14 the weekly `aufraeumen` ran `prune`, which treats data without a snapshot as garbage, and deleted 83 GiB, both evenings of uploading. Now `zimmer` writes `/var/lib/ice-cellar/<room>.zimmer-unfinished` before it starts and removes it only once restic has saved a snapshot (exit 0, or 3 = some files unreadable). While the note is there, `aufraeumen` still thins out snapshots but skips `prune` until the next week. The note sits on the host's own disk, so it survives the reboots it is there for. This also covers later big runs, e.g. a pile of new camera videos that does not fit into one evening.
+
+### Changed
+- Ice Cellar README: a cut-off zimmer run does not "start over", it re-reads all files and uploads only what is still missing. Housekeeping section explains the new note.
+
+---
+
 ## [2026-12-15] "Spring Cleaning in the Barn" 🧹
 
 ### Removed
