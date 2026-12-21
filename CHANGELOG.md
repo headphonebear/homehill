@@ -17,6 +17,17 @@ and this project uses date-based versioning (YYYY.MM.DD).
 
 ---
 
+## [2026-12-21] "The Squid Changes Its Skin" 🦑🍎
+
+### Changed
+- **ArgoCD** chart 10.2.2 → 10.20.12 (v3.4.6 → **v3.6.6**, security fixes; the chart no longer ships new 3.4 patches). ArgoCD now renders with Helm 4 instead of Helm 3, so all apps were rendered with the binaries of both versions first: no differences. ArgoCD replaced itself within about a minute, no other service moved.
+- ArgoCD `values.yaml`: the header no longer repeats the chart version, it kept going stale. `Chart.yaml` is the place to look.
+
+### Maintenance
+- **K3s certificates on apple renewed**, valid until 2027-12-21. K3s only renews them on start, and only within 120 days of expiry. Copied kubeconfigs are not renewed and must be fetched again.
+
+---
+
 ## [2026-12-17] "Don't Sweep Up the Half-Carried Boxes" 🧊📦
 
 ### Fixed

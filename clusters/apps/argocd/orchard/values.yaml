@@ -1,6 +1,6 @@
 # ╔════════════════════════════════════════════════════════════════════════════╗
 # ║ ArgoCD Orchard Configuration - Homehill Edition                            ║
-# ║ Based on ArgoCD Helm Chart v10.2.2 (ArgoCD v3.4.6)                         ║
+# ║ Chart version: see Chart.yaml (Renovate keeps it current)                  ║
 # ║                                                                            ║
 # ║ IMPORTANT NOTES:                                                           ║
 # ║ - This config is for the PUBLIC homehill repo (no SSH keys needed)         ║
