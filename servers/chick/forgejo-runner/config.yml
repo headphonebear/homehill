@@ -34,7 +34,7 @@ runner:
   labels:
     # General purpose: Debian + Node, so JavaScript actions (checkout, cache, …)
     # work out of the box.
-    - "docker:docker://node:24.24.0-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624"
+    - "docker:docker://node:24.24.0-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f"
     # Image builds: Alpine with docker CLI + buildx + git, nothing else. No Node,
     # so no JavaScript actions here — check out with plain `git clone`.
     - "docker-cli:docker://docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439"
