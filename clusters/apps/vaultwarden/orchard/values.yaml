@@ -45,7 +45,7 @@ vaultwarden:
   image:
     registry: docker.io
     repository: vaultwarden/server
-    tag: "1.37.5-alpine"
+    tag: "1.38.0-alpine"
     # WHY: pin explicitly — no chasing :latest, and the running version is
     # readable right here instead of hidden behind the chart's default tag.
     # WHY registry + repository spelled out (same as the chart defaults):
