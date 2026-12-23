@@ -63,7 +63,7 @@ netbox:
   image:
     registry: ghcr.io
     repository: netbox-community/netbox
-    tag: "v4.7.7"
+    tag: "v4.7.8"
     # WHY pin explicitly (the chart would default to its appVersion): the
     # running version is readable right here.
     # WHY registry + repository spelled out (same as the chart defaults):
