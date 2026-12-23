@@ -22,7 +22,7 @@ version: 1.0.0
 dependencies:
   - name: forgejo
     repository: oci://code.forgejo.org/forgejo-helm
-    version: "17.3.4"
+    version: "17.3.5"
     # WHY: the official chart from the Forgejo project itself, pinned — no
     # chasing :latest. Its values are configured under the `forgejo:` key in
     # values.yaml (subchart values are namespaced by the dependency name).
