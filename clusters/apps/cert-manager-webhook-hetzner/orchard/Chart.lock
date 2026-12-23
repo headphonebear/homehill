@@ -1,6 +1,6 @@
 dependencies:
 - name: cert-manager-webhook-hetzner
   repository: https://charts.hetzner.cloud
-  version: 0.9.1
-digest: sha256:a75481ebd09a202b8c47ade5583b4f60ef99fc25be050c0687b7e10927918ea1
-generated: "2026-11-12T16:32:28.829014527Z"
+  version: 0.10.0
+digest: sha256:96516f8dfa31a508a10beb346599dbc842fd9e52ce504b3ee04f8aab5651f1cb
+generated: "2026-12-23T02:57:23.674810412Z"

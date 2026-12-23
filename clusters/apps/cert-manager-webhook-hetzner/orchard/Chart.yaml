@@ -15,7 +15,7 @@ version: 1.0.0
 # Hetzner DNS API lösen kann.
 dependencies:
   - name: cert-manager-webhook-hetzner
-    version: "0.9.1"  # Neueste stabile von Hetzner!
+    version: "0.10.0"  # Neueste stabile von Hetzner!
     repository: https://charts.hetzner.cloud
     alias: webhook
 
